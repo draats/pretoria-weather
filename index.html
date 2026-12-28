@@ -1,0 +1,2509 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pretoria Weather — Model Consensus</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & THEME VARIABLES (Swiss Meteorological Palette)
+       ========================================================================= */
+    :root {
+      --bg-page: #090e1a;
+      --bg-card: #111827;
+      --bg-card-elevated: #1b2436;
+      --bg-subtle: rgba(148, 163, 184, 0.08);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.30);
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --ecmwf: #38bdf8;
+      --ecmwf-soft: rgba(56, 189, 248, 0.14);
+      --gfs: #fbbf24;
+      --gfs-soft: rgba(251, 191, 36, 0.14);
+
+      --status-dry: #10b981;
+      --status-dry-bg: rgba(16, 185, 129, 0.14);
+      --status-rain: #38bdf8;
+      --status-rain-bg: rgba(56, 189, 248, 0.14);
+      --status-split: #f59e0b;
+      --status-split-bg: rgba(245, 158, 11, 0.15);
+      --status-danger: #ef4444;
+      --status-danger-bg: rgba(239, 68, 68, 0.14);
+
+      --chart-grid: rgba(148, 163, 184, 0.13);
+      --chart-band: rgba(148, 163, 184, 0.18);
+      --tooltip-bg: rgba(15, 23, 42, 0.97);
+      --shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.6);
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    [data-theme="light"] {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-card-elevated: #f8fafc;
+      --bg-subtle: rgba(15, 23, 42, 0.04);
+      --border: rgba(15, 23, 42, 0.10);
+      --border-strong: rgba(15, 23, 42, 0.22);
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --ecmwf: #0284c7;
+      --ecmwf-soft: rgba(2, 132, 199, 0.12);
+      --gfs: #d97706;
+      --gfs-soft: rgba(217, 119, 6, 0.12);
+
+      --status-dry: #059669;
+      --status-dry-bg: rgba(5, 150, 105, 0.12);
+      --status-rain: #0284c7;
+      --status-rain-bg: rgba(2, 132, 199, 0.12);
+      --status-split: #d97706;
+      --status-split-bg: rgba(217, 119, 6, 0.14);
+      --status-danger: #dc2626;
+      --status-danger-bg: rgba(220, 38, 38, 0.11);
+
+      --chart-grid: rgba(15, 23, 42, 0.09);
+      --chart-band: rgba(100, 116, 139, 0.16);
+      --tooltip-bg: rgba(15, 23, 42, 0.95);
+      --shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.12);
+    }
+
+    /* =========================================================================
+       RESET & BASE LAYOUT
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 18px 16px 48px;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================================
+       HEADER & CONTROLS
+       ========================================================================= */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .brand-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      font-size: 1.38rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    .location-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 0.77rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--status-dry);
+      box-shadow: 0 0 0 3px var(--status-dry-bg);
+      flex-shrink: 0;
+    }
+
+    .meta-line {
+      font-size: 0.79rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.81rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .segmented button.active {
+      background: var(--bg-card-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 12px;
+      font-size: 0.81rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: var(--bg-card-elevated);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--ecmwf);
+      color: #090e1a;
+      border-color: transparent;
+    }
+
+    [data-theme="light"] .btn-primary {
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      background: var(--ecmwf);
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 0.75rem;
+    }
+
+    .spin {
+      display: inline-block;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* =========================================================================
+       CARDS, BADGES & BANNERS
+       ========================================================================= */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .section-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+      letter-spacing: 0.01em;
+    }
+
+    .pill-dry { background: var(--status-dry-bg); color: var(--status-dry); }
+    .pill-rain { background: var(--status-rain-bg); color: var(--status-rain); }
+    .pill-split { background: var(--status-split-bg); color: var(--status-split); }
+    .pill-neutral { background: var(--bg-subtle); color: var(--text-secondary); }
+    .pill-warn { background: var(--status-danger-bg); color: var(--status-danger); }
+
+    .error-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--status-danger-bg);
+      border: 1px solid var(--status-danger);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 0.85rem;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       PRETORIA AREAS & MULTI-SUBURB MONITOR
+       ========================================================================= */
+    .areas-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .area-card {
+      position: relative;
+      background: var(--bg-card-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .area-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .area-card.active {
+      border-color: var(--ecmwf);
+      box-shadow: 0 0 0 3px var(--ecmwf-soft);
+    }
+
+    .area-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .area-name {
+      font-size: 0.94rem;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text-primary);
+    }
+
+    .area-meta {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .area-remove {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.05rem;
+      line-height: 1;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .area-remove:hover {
+      background: var(--status-danger-bg);
+      color: var(--status-danger);
+    }
+
+    .area-temps {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+    }
+
+    .model-mini {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .model-mini-label {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .model-mini-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+    }
+
+    .area-rain-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .area-card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 7px;
+      border-top: 1px solid var(--border);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* Add Area Drawer */
+    .drawer {
+      background: var(--bg-card-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .drawer-tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      background: var(--ecmwf-soft);
+      color: var(--ecmwf);
+      border-color: var(--ecmwf);
+    }
+
+    .form-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      min-width: 140px;
+    }
+
+    .field label {
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .input {
+      width: 100%;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input:focus {
+      border-color: var(--ecmwf);
+    }
+
+    .search-results {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    .search-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+    }
+
+    .search-item-sub {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .chip {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.79rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .chip:hover:not(:disabled) {
+      border-color: var(--ecmwf);
+      background: var(--ecmwf-soft);
+      color: var(--ecmwf);
+    }
+
+    .chip:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
+
+    .form-msg {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .form-msg.error { color: var(--status-danger); }
+    .form-msg.warn { color: var(--status-split); }
+    .form-msg.ok { color: var(--status-dry); }
+
+    /* =========================================================================
+       CONSENSUS BANNER & CURRENT CARDS
+       ========================================================================= */
+    .consensus-banner {
+      border-left: 4px solid var(--status-dry);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .consensus-banner.state-dry { border-left-color: var(--status-dry); }
+    .consensus-banner.state-rain { border-left-color: var(--status-rain); }
+    .consensus-banner.state-split { border-left-color: var(--status-split); }
+
+    .consensus-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .consensus-title {
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .consensus-desc {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .consensus-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(112px, 1fr));
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+    }
+
+    .metric-label {
+      font-size: 0.69rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+    }
+
+    .metric-val {
+      font-size: 0.92rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .current-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 12px;
+      align-items: stretch;
+      margin-bottom: 16px;
+    }
+
+    .model-card {
+      margin-bottom: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .model-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+    }
+
+    .model-card.ecmwf::before { background: var(--ecmwf); }
+    .model-card.gfs::before { background: var(--gfs); }
+
+    .model-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .model-name {
+      font-size: 0.94rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .dot-ecmwf { width: 9px; height: 9px; border-radius: 50%; background: var(--ecmwf); display: inline-block; flex-shrink: 0; }
+    .dot-gfs { width: 9px; height: 9px; border-radius: 50%; background: var(--gfs); display: inline-block; flex-shrink: 0; }
+
+    .model-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .current-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .temp-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .w-svg {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+    }
+
+    .w-svg-sm {
+      width: 20px;
+      height: 20px;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+
+    .temp-big {
+      font-size: 2.3rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      font-family: var(--font-mono);
+    }
+
+    .weather-desc {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-align: right;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding-top: 11px;
+      border-top: 1px solid var(--border);
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-k {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .stat-v {
+      font-size: 0.84rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    .delta-bridge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      min-width: 96px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    .delta-label {
+      font-size: 0.67rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .delta-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+    }
+
+    .delta-sub {
+      font-size: 0.69rem;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    /* =========================================================================
+       INTERACTIVE SVG CHARTS
+       ========================================================================= */
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.77rem;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+    }
+
+    .chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--tooltip-bg);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-size: 0.77rem;
+      min-width: 185px;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transition: opacity 0.1s ease;
+      z-index: 25;
+    }
+
+    .chart-tooltip.visible {
+      opacity: 1;
+    }
+
+    .tt-time {
+      font-weight: 700;
+      margin-bottom: 5px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+    }
+
+    .tt-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin: 3px 0;
+    }
+
+    .tt-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    /* =========================================================================
+       TABLES
+       ========================================================================= */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      min-width: 680px;
+    }
+
+    thead th {
+      background: var(--bg-card-elevated);
+      color: var(--text-secondary);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: var(--bg-subtle);
+    }
+
+    tbody tr.clickable-row {
+      cursor: pointer;
+    }
+
+    tbody tr.active-row {
+      background: var(--ecmwf-soft);
+    }
+
+    .day-sep td {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 6px 12px;
+    }
+
+    .cell-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rain-ecmwf { color: var(--ecmwf); font-weight: 700; }
+    .rain-gfs { color: var(--gfs); font-weight: 700; }
+
+    .empty-table {
+      text-align: center;
+      padding: 26px 16px;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    /* =========================================================================
+       LOADING & FOOTER
+       ========================================================================= */
+    .status-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 52px 20px;
+      gap: 12px;
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--ecmwf);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .footer {
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.77rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .footer a {
+      color: var(--ecmwf);
+      text-decoration: none;
+    }
+
+    .footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* =========================================================================
+       RESPONSIVE BREAKPOINTS
+       ========================================================================= */
+    @media (max-width: 980px) {
+      .consensus-banner { grid-template-columns: 1fr; }
+      .consensus-metrics { grid-template-columns: repeat(2, 1fr); }
+      .current-grid { grid-template-columns: 1fr; }
+      .delta-bridge { flex-direction: row; justify-content: space-between; padding: 10px 16px; }
+    }
+
+    @media (max-width: 540px) {
+      .container { padding: 12px 10px 36px; }
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .temp-big { font-size: 1.95rem; }
+      .brand h1 { font-size: 1.18rem; }
+      .consensus-metrics { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- HEADER -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-top">
+          <h1 id="header-title">Hatfield, Pretoria</h1>
+          <span class="location-badge mono" id="header-badge">
+            <span class="pulse-dot"></span>
+            -25.7487, 28.2380 • Pinned Home
+          </span>
+        </div>
+        <div class="meta-line">
+          <span id="last-updated">Connecting to Open-Meteo…</span>
+          <span id="model-badge" class="mono">ECMWF IFS vs NOAA GFS</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="Forecast Horizon">
+          <button type="button" class="horizon-btn active" data-hours="24">24h</button>
+          <button type="button" class="horizon-btn" data-hours="48">48h</button>
+          <button type="button" class="horizon-btn" data-hours="72">72h</button>
+        </div>
+        <button type="button" id="refresh-btn" class="btn" title="Refresh all saved areas">
+          <span id="refresh-icon">↻</span> Refresh
+        </button>
+        <button type="button" id="theme-btn" class="btn" title="Toggle Light/Dark theme">
+          <span id="theme-icon">☀️</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ERROR BANNER -->
+    <div id="error-banner" class="error-banner hidden" role="alert">
+      <span id="error-banner-text">Unable to reach Open-Meteo API.</span>
+      <button type="button" id="retry-btn" class="btn btn-sm">Retry</button>
+    </div>
+
+    <!-- INITIAL LOADING STATE -->
+    <section id="loading-view" class="card status-panel">
+      <div class="spinner"></div>
+      <div>
+        <strong>Fetching ECMWF IFS &amp; NOAA GFS for Pretoria…</strong>
+        <p style="font-size:0.83rem; color:var(--text-muted); margin-top:4px;">
+          Batch-loading all saved areas from Open-Meteo
+        </p>
+      </div>
+    </section>
+
+    <!-- MAIN DASHBOARD -->
+    <main id="dashboard-view" class="hidden">
+      <!-- 1. PRETORIA AREAS & MULTI-SUBURB MONITOR -->
+      <section class="card" aria-label="Pretoria Areas Monitor">
+        <div class="section-head">
+          <div>
+            <div class="section-title">Pretoria Areas &amp; Multi-Suburb Monitor</div>
+            <div class="section-sub">Click any area card to inspect its hourly charts &amp; consensus below.</div>
+          </div>
+          <button type="button" id="toggle-drawer-btn" class="btn btn-primary btn-sm">
+            + Add Area in Pretoria
+          </button>
+        </div>
+
+        <!-- COLLAPSIBLE ADD AREA DRAWER -->
+        <div id="add-area-drawer" class="drawer hidden">
+          <div class="drawer-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="search">Live Search</button>
+            <button type="button" class="tab-btn" data-tab="presets">Quick-Add Presets</button>
+            <button type="button" class="tab-btn" data-tab="custom">Custom Coordinates</button>
+          </div>
+
+          <!-- TAB: LIVE SEARCH -->
+          <div id="tab-search" class="tab-panel">
+            <form id="search-form" class="form-row">
+              <div class="field">
+                <label for="search-input">Search suburb or place in South Africa</label>
+                <input id="search-input" type="text" class="input" placeholder="e.g. Arcadia, Irene, Waverley, Midstream…" autocomplete="off" />
+              </div>
+              <button type="submit" id="search-submit-btn" class="btn btn-primary">Search</button>
+            </form>
+            <div id="search-msg" class="form-msg">Results are automatically sorted by proximity to Hatfield.</div>
+            <div id="search-results" class="search-results"></div>
+          </div>
+
+          <!-- TAB: PRESETS -->
+          <div id="tab-presets" class="tab-panel hidden">
+            <div style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:10px;">
+              One-click Pretoria &amp; Centurion suburbs:
+            </div>
+            <div id="preset-chips" class="preset-chips"></div>
+          </div>
+
+          <!-- TAB: CUSTOM COORDINATES -->
+          <div id="tab-custom" class="tab-panel hidden">
+            <form id="custom-form" class="form-row">
+              <div class="field">
+                <label for="custom-name">Area Name</label>
+                <input id="custom-name" type="text" class="input" placeholder="e.g. Office / Home / Colbyn" required />
+              </div>
+              <div class="field">
+                <label for="custom-lat">Latitude (or paste "lat, lon")</label>
+                <input id="custom-lat" type="text" class="input mono" placeholder="-25.7487" required />
+              </div>
+              <div class="field">
+                <label for="custom-lon">Longitude</label>
+                <input id="custom-lon" type="text" class="input mono" placeholder="28.2380" required />
+              </div>
+              <button type="submit" class="btn btn-primary">+ Add Area</button>
+            </form>
+            <div id="custom-msg" class="form-msg">Tip: You can paste "-25.7487, 28.2380" directly into Latitude.</div>
+          </div>
+        </div>
+
+        <!-- SAVED AREAS CARD GRID -->
+        <div id="areas-grid" class="areas-grid"></div>
+
+        <!-- MULTI-AREA STORM SNAPSHOT TABLE (SHOWN WHEN 2+ AREAS EXIST) -->
+        <div id="snapshot-section" class="hidden" style="margin-top:14px;">
+          <div class="section-head" style="margin-bottom:8px;">
+            <div class="section-title" style="font-size:0.9rem;">Multi-Area Storm Snapshot (Next 24h)</div>
+            <div class="section-sub">Click any row to switch the active area</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Area</th>
+                  <th>Distance</th>
+                  <th>ECMWF Now</th>
+                  <th>GFS Now</th>
+                  <th>Max Spread</th>
+                  <th>24h Rain (E / G)</th>
+                  <th>Peak Prob</th>
+                  <th>Earliest Rain</th>
+                  <th>Consensus</th>
+                </tr>
+              </thead>
+              <tbody id="snapshot-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. ACTIVE AREA: HIGHVELD STORM & MODEL CONSENSUS BANNER -->
+      <section id="consensus-banner" class="card consensus-banner state-dry">
+        <div>
+          <div class="consensus-eyebrow">
+            <span id="banner-area-label">Hatfield, Pretoria • Storm Consensus</span>
+            <span id="consensus-pill" class="pill pill-dry">Agree: Dry</span>
+          </div>
+          <div id="consensus-title" class="consensus-title">Analyzing forecast window…</div>
+          <div id="consensus-desc" class="consensus-desc"></div>
+        </div>
+        <div class="consensus-metrics">
+          <div class="metric-box">
+            <div class="metric-label">Earliest Rain</div>
+            <div id="metric-earliest" class="metric-val">—</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Peak Hourly</div>
+            <div id="metric-peak-rate" class="metric-val">0.0 / 0.0</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Total Rain</div>
+            <div id="metric-total-rain" class="metric-val">0.0 / 0.0 mm</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Max Temp Δ</div>
+            <div id="metric-max-delta" class="metric-val">0.0°C</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. ACTIVE AREA: CURRENT CONDITIONS COMPARISON -->
+      <section class="current-grid">
+        <article class="card model-card ecmwf">
+          <div class="model-header">
+            <div>
+              <div class="model-name"><span class="dot-ecmwf"></span> ECMWF IFS</div>
+              <div id="ecmwf-res-sub" class="model-sub">ECMWF IFS 9 km</div>
+            </div>
+            <span class="pill pill-neutral mono" id="ecmwf-time">--:--</span>
+          </div>
+          <div class="current-main">
+            <div class="temp-wrap">
+              <span id="ecmwf-icon"></span>
+              <span id="ecmwf-temp" class="temp-big">--°</span>
+            </div>
+            <div id="ecmwf-desc" class="weather-desc">—</div>
+          </div>
+          <div class="stats-row">
+            <div class="stat-item"><span class="stat-k">Rain</span><span id="ecmwf-rain" class="stat-v">-- mm</span></div>
+            <div class="stat-item"><span class="stat-k">Wind</span><span id="ecmwf-wind" class="stat-v">-- km/h</span></div>
+            <div class="stat-item"><span class="stat-k">Humidity</span><span id="ecmwf-hum" class="stat-v">--%</span></div>
+            <div class="stat-item"><span class="stat-k">Cloud</span><span id="ecmwf-cloud" class="stat-v">--%</span></div>
+          </div>
+        </article>
+
+        <div class="delta-bridge">
+          <span class="delta-label">Live Temp Δ</span>
+          <span id="current-delta" class="delta-value">0.0°C</span>
+          <span id="current-delta-sub" class="delta-sub">ECMWF vs GFS</span>
+        </div>
+
+        <article class="card model-card gfs">
+          <div class="model-header">
+            <div>
+              <div class="model-name"><span class="dot-gfs"></span> NOAA GFS</div>
+              <div class="model-sub">US Global Seamless</div>
+            </div>
+            <span class="pill pill-neutral mono" id="gfs-time">--:--</span>
+          </div>
+          <div class="current-main">
+            <div class="temp-wrap">
+              <span id="gfs-icon"></span>
+              <span id="gfs-temp" class="temp-big">--°</span>
+            </div>
+            <div id="gfs-desc" class="weather-desc">—</div>
+          </div>
+          <div class="stats-row">
+            <div class="stat-item"><span class="stat-k">Rain</span><span id="gfs-rain" class="stat-v">-- mm</span></div>
+            <div class="stat-item"><span class="stat-k">Wind</span><span id="gfs-wind" class="stat-v">-- km/h</span></div>
+            <div class="stat-item"><span class="stat-k">Humidity</span><span id="gfs-hum" class="stat-v">--%</span></div>
+            <div class="stat-item"><span class="stat-k">Cloud</span><span id="gfs-cloud" class="stat-v">--%</span></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- 4. INTERACTIVE SVG TEMPERATURE LINE CHART -->
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">Hourly Temperature Comparison (°C)</div>
+            <div class="section-sub">Solid blue: ECMWF IFS • Dashed amber: NOAA GFS • Shaded band: model spread</div>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><span class="dot-ecmwf"></span> ECMWF IFS</span>
+            <span class="legend-item"><span class="dot-gfs"></span> NOAA GFS</span>
+          </div>
+        </div>
+        <div class="chart-wrap" id="temp-chart-wrap">
+          <svg id="temp-chart-svg" class="chart-svg" viewBox="0 0 920 265" preserveAspectRatio="xMidYMid meet"></svg>
+          <div id="temp-tooltip" class="chart-tooltip"></div>
+        </div>
+      </section>
+
+      <!-- 5. INTERACTIVE SVG RAINFALL BAR CHART -->
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <div class="section-title" id="rain-chart-title">Hourly Rainfall Comparison (mm)</div>
+            <div class="section-sub">Grouped bars with midnight day dividers • Hover or tap for exact SAST details</div>
+          </div>
+          <div class="segmented" role="group" aria-label="Rain Metric Toggle">
+            <button type="button" class="rain-mode-btn active" data-mode="mm">Rainfall (mm)</button>
+            <button type="button" class="rain-mode-btn" data-mode="prob" id="rain-prob-btn">Rain Prob (%)</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="rain-chart-wrap">
+          <svg id="rain-chart-svg" class="chart-svg" viewBox="0 0 920 245" preserveAspectRatio="xMidYMid meet"></svg>
+          <div id="rain-tooltip" class="chart-tooltip"></div>
+        </div>
+      </section>
+
+      <!-- 6. HOURLY BREAKDOWN TABLE -->
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">Hourly Breakdown &amp; Consensus</div>
+            <div class="section-sub">Rain threshold: ≥ 0.2 mm/h or ≥ 40% probability</div>
+          </div>
+          <div class="segmented" role="group" aria-label="Table Filter">
+            <button type="button" class="filter-btn active" data-filter="all">All Hours</button>
+            <button type="button" class="filter-btn" data-filter="rain">Rain / Split Only</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SAST Time</th>
+                <th>Weather (E / G)</th>
+                <th>ECMWF Temp</th>
+                <th>GFS Temp</th>
+                <th>Δ°C</th>
+                <th>ECMWF Rain</th>
+                <th>GFS Rain</th>
+                <th>Consensus</th>
+              </tr>
+            </thead>
+            <tbody id="hourly-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+      <div>Data via <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0) • Models: ECMWF IFS &amp; NOAA GFS • Local time: SAST (Africa/Johannesburg)</div>
+      <div class="mono">Zero external dependencies</div>
+    </footer>
+  </div>
+
+  <script>
+    /* =========================================================================
+       CONSTANTS & PRESETS
+       ========================================================================= */
+    const HOME_AREA = {
+      id: "hatfield-home",
+      name: "Hatfield, Pretoria",
+      lat: -25.7487,
+      lon: 28.2380,
+      pinned: true
+    };
+
+    const PRETORIA_PRESETS = [
+      { name: "Pretoria Central", lat: -25.7545, lon: 28.1933 },
+      { name: "Brooklyn", lat: -25.7701, lon: 28.2366 },
+      { name: "Groenkloof", lat: -25.7753, lon: 28.2183 },
+      { name: "Waterkloof", lat: -25.7792, lon: 28.2383 },
+      { name: "Lynnwood", lat: -25.7611, lon: 28.2636 },
+      { name: "Menlyn", lat: -25.7842, lon: 28.2756 },
+      { name: "Faerie Glen", lat: -25.7817, lon: 28.3078 },
+      { name: "Silverton", lat: -25.7298, lon: 28.3024 },
+      { name: "Montana", lat: -25.6769, lon: 28.2353 },
+      { name: "Pretoria North", lat: -25.6727, lon: 28.1734 },
+      { name: "Centurion", lat: -25.8589, lon: 28.1858 }
+    ];
+
+    const TZ = "Africa/Johannesburg";
+    const RAIN_MM_THRESHOLD = 0.2;
+    const RAIN_PROB_THRESHOLD = 40;
+    const STORAGE_AREAS_KEY = "pretoria-weather-areas-v1";
+    const STORAGE_THEME_KEY = "pretoria-weather-theme-v1";
+
+    /* =========================================================================
+       STATE
+       ========================================================================= */
+    const STATE = {
+      areas: [],              // [{ id, name, lat, lon, pinned }]
+      activeAreaId: HOME_AREA.id,
+      horizonHours: 24,
+      rainChartMode: "mm",    // "mm" | "prob"
+      tableFilter: "all",     // "all" | "rain"
+      ecmwfModelUsed: "ecmwf_ifs",
+      cache: new Map(),       // areaId -> { ecmwf, gfs, elevation, alignedHours, hasProbData, loading }
+      searchResults: []
+    };
+
+    /* =========================================================================
+       SAFE STORAGE HELPERS
+       ========================================================================= */
+    function loadSavedAreas() {
+      try {
+        const raw = localStorage.getItem(STORAGE_AREAS_KEY);
+        if (!raw) return [HOME_AREA];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [HOME_AREA];
+        const extras = parsed.filter(a => a && a.id !== HOME_AREA.id && Number.isFinite(a.lat) && Number.isFinite(a.lon));
+        return [HOME_AREA, ...extras];
+      } catch (_) {
+        return [HOME_AREA];
+      }
+    }
+
+    function persistAreas() {
+      try {
+        const extras = STATE.areas.filter(a => !a.pinned);
+        localStorage.setItem(STORAGE_AREAS_KEY, JSON.stringify(extras));
+      } catch (_) {}
+    }
+
+    function loadTheme() {
+      try {
+        const saved = localStorage.getItem(STORAGE_THEME_KEY);
+        if (saved === "light" || saved === "dark") return saved;
+      } catch (_) {}
+      if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+        return "light";
+      }
+      return "dark";
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      document.getElementById("theme-icon").textContent = theme === "dark" ? "☀️" : "🌙";
+      try {
+        localStorage.setItem(STORAGE_THEME_KEY, theme);
+      } catch (_) {}
+    }
+
+    /* =========================================================================
+       GEOGRAPHY: HAVERSINE DISTANCE & COMPASS BEARING
+       ========================================================================= */
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function bearingFromHatfield(lat, lon) {
+      const toRad = d => (d * Math.PI) / 180;
+      const toDeg = r => (r * 180) / Math.PI;
+      const dLon = toRad(lon - HOME_AREA.lon);
+      const y = Math.sin(dLon) * Math.cos(toRad(lat));
+      const x = Math.cos(toRad(HOME_AREA.lat)) * Math.sin(toRad(lat)) -
+        Math.sin(toRad(HOME_AREA.lat)) * Math.cos(toRad(lat)) * Math.cos(dLon);
+      const deg = (toDeg(Math.atan2(y, x)) + 360) % 360;
+      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+
+    function formatDistanceTag(area) {
+      if (area.pinned) return "Pinned Home";
+      const km = haversineKm(HOME_AREA.lat, HOME_AREA.lon, area.lat, area.lon);
+      if (km < 0.2) return "At Hatfield";
+      return `${km.toFixed(1)} km ${bearingFromHatfield(area.lat, area.lon)}`;
+    }
+
+    /* =========================================================================
+       INLINE SVG WEATHER ICONS & WMO LOOKUP
+       ========================================================================= */
+    const WMO_LABELS = {
+      0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
+      45: "Fog", 48: "Rime fog",
+      51: "Light drizzle", 53: "Moderate drizzle", 55: "Dense drizzle",
+      56: "Freezing drizzle", 57: "Heavy drizzle",
+      61: "Slight rain", 63: "Moderate rain", 65: "Heavy rain",
+      66: "Freezing rain", 67: "Heavy freezing rain",
+      71: "Slight snow", 73: "Moderate snow", 75: "Heavy snow", 77: "Snow grains",
+      80: "Slight showers", 81: "Moderate showers", 82: "Violent showers",
+      85: "Snow showers", 86: "Heavy snow showers",
+      95: "Thunderstorm", 96: "T-storm + hail", 99: "Severe T-storm"
+    };
+
+    function getWmoLabel(code) {
+      return WMO_LABELS[code] || `WMO ${code ?? "—"}`;
+    }
+
+    function getWeatherSvg(code, cls = "w-svg") {
+      // Crisp inline SVGs (zero external assets)
+      if (code === 0 || code === 1) {
+        return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5" fill="rgba(251,191,36,0.22)"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
+      }
+      if (code === 2) {
+        return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="9" r="3.5" stroke="#fbbf24" fill="rgba(251,191,36,0.2)"/><path d="M8.5 18h8.5a3.5 3.5 0 0 0 .3-6.98A4.8 4.8 0 0 0 8 11.7a3.2 3.2 0 0 0 .5 6.3z" stroke="#94a3b8" fill="rgba(148,163,184,0.2)"/></svg>`;
+      }
+      if (code === 3 || code === 45 || code === 48) {
+        return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 18h11a4 4 0 0 0 .4-7.98A5.5 5.5 0 0 0 7.2 10.6 3.7 3.7 0 0 0 6.5 18z" fill="rgba(148,163,184,0.22)"/></svg>`;
+      }
+      if (code >= 95) {
+        return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 15h11a3.8 3.8 0 0 0 .3-7.58A5.2 5.2 0 0 0 7.4 8 3.5 3.5 0 0 0 6.5 15z" stroke="#94a3b8" fill="rgba(148,163,184,0.24)"/><path d="M13 13l-2.5 4h3L11.5 21" stroke="#fbbf24" stroke-width="2"/></svg>`;
+      }
+      // Rain / drizzle / showers
+      return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5h11a3.8 3.8 0 0 0 .3-7.58A5.2 5.2 0 0 0 7.4 7.5 3.5 3.5 0 0 0 6.5 14.5z" stroke="#94a3b8" fill="rgba(148,163,184,0.2)"/><path d="M9 17.5l-1 2.5M13 17.5l-1 2.5M17 17.5l-1 2.5" stroke="#38bdf8" stroke-width="2"/></svg>`;
+    }
+
+    /* =========================================================================
+       TIMEZONE & FORMATTING HELPERS (SAST ALIGNMENT)
+       ========================================================================= */
+    function getSastNowHourIso() {
+      // sv-SE outputs "YYYY-MM-DD HH:MM:SS"
+      try {
+        const s = new Intl.DateTimeFormat("sv-SE", {
+          timeZone: TZ,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }).format(new Date());
+        return `${s.slice(0, 10)}T${s.slice(11, 13)}:00`;
+      } catch (_) {
+        return new Date().toISOString().slice(0, 13) + ":00";
+      }
+    }
+
+    function getSastNowClock() {
+      try {
+        return new Intl.DateTimeFormat("en-ZA", {
+          timeZone: TZ,
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }).format(new Date());
+      } catch (_) {
+        return new Date().toISOString().slice(11, 16);
+      }
+    }
+
+    function parseIsoParts(iso) {
+      const [datePart, timePart] = iso.split("T");
+      const [y, m, d] = datePart.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return {
+        datePart,
+        timePart: timePart.slice(0, 5),
+        hourNum: Number(timePart.slice(0, 2)),
+        dayName: dt.toLocaleDateString("en-ZA", { weekday: "short", timeZone: "UTC" }),
+        dayLabel: dt.toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
+      };
+    }
+
+    function fmtNum(v, dec = 1, fb = "—") {
+      return (v === null || v === undefined || Number.isNaN(v)) ? fb : Number(v).toFixed(dec);
+    }
+
+    function fmtProb(v) {
+      return (v === null || v === undefined || Number.isNaN(v)) ? "—" : `${Math.round(v)}%`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    function isRainRisk(mm, prob) {
+      const mmHit = mm !== null && mm !== undefined && mm >= RAIN_MM_THRESHOLD;
+      const probHit = prob !== null && prob !== undefined && prob >= RAIN_PROB_THRESHOLD;
+      return mmHit || probHit;
+    }
+
+    /* =========================================================================
+       OPEN-METEO BATCH API FETCHING (WITH ECMWF FALLBACK)
+       ========================================================================= */
+    function buildBatchUrl(areas, model) {
+      const lats = areas.map(a => a.lat.toFixed(4)).join(",");
+      const lons = areas.map(a => a.lon.toFixed(4)).join(",");
+      return `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}` +
+        `&models=${model}` +
+        `&current=temperature_2m,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,relative_humidity_2m` +
+        `&hourly=temperature_2m,precipitation,precipitation_probability,weather_code,wind_speed_10m,relative_humidity_2m` +
+        `&timezone=Africa%2FJohannesburg&forecast_days=4`;
+    }
+
+    async function fetchBatchModel(areas, model) {
+      const res = await fetch(buildBatchUrl(areas, model));
+      if (!res.ok) throw new Error(`HTTP ${res.status} (${model})`);
+      const json = await res.json();
+      if (json && json.error) throw new Error(json.reason || `API error (${model})`);
+      const list = Array.isArray(json) ? json : [json];
+      if (!list.length || !list[0]?.hourly?.temperature_2m) {
+        throw new Error(`Missing hourly temperature data (${model})`);
+      }
+      return list;
+    }
+
+    function alignAreaHours(eData, gData) {
+      const eH = eData.hourly;
+      const gH = gData.hourly;
+      const gMap = new Map();
+      for (let i = 0; i < gH.time.length; i++) gMap.set(gH.time[i], i);
+
+      const nowIso = getSastNowHourIso();
+      let startIdx = eH.time.findIndex(t => t >= nowIso);
+      if (startIdx < 0) startIdx = 0;
+
+      const aligned = [];
+      let hasProbData = false;
+
+      for (let i = startIdx; i < eH.time.length; i++) {
+        const iso = eH.time[i];
+        const gi = gMap.get(iso);
+        if (gi === undefined) continue;
+
+        const eProb = eH.precipitation_probability ? eH.precipitation_probability[i] : null;
+        const gProb = gH.precipitation_probability ? gH.precipitation_probability[gi] : null;
+        if (eProb !== null && eProb !== undefined) hasProbData = true;
+        if (gProb !== null && gProb !== undefined) hasProbData = true;
+
+        const eMm = eH.precipitation ? (eH.precipitation[i] ?? 0) : 0;
+        const gMm = gH.precipitation ? (gH.precipitation[gi] ?? 0) : 0;
+        const eTemp = eH.temperature_2m[i];
+        const gTemp = gH.temperature_2m[gi];
+
+        const eRain = isRainRisk(eMm, eProb);
+        const gRain = isRainRisk(gMm, gProb);
+        let consensus = "dry";
+        if (eRain && gRain) consensus = "rain";
+        else if (eRain || gRain) consensus = "split";
+
+        aligned.push({
+          iso,
+          parts: parseIsoParts(iso),
+          ecmwf: {
+            temp: eTemp, mm: eMm, prob: eProb,
+            code: eH.weather_code[i], wind: eH.wind_speed_10m[i], hum: eH.relative_humidity_2m[i]
+          },
+          gfs: {
+            temp: gTemp, mm: gMm, prob: gProb,
+            code: gH.weather_code[gi], wind: gH.wind_speed_10m[gi], hum: gH.relative_humidity_2m[gi]
+          },
+          tempDelta: (eTemp !== null && gTemp !== null) ? (eTemp - gTemp) : null,
+          eRain, gRain, consensus
+        });
+      }
+
+      return { aligned, hasProbData };
+    }
+
+    async function fetchAreasBatch(targetAreas) {
+      const ecmwfPromise = (async () => {
+        try {
+          const list = await fetchBatchModel(targetAreas, "ecmwf_ifs");
+          STATE.ecmwfModelUsed = "ecmwf_ifs";
+          return list;
+        } catch (err) {
+          console.warn("ecmwf_ifs failed, falling back to ecmwf_ifs025:", err);
+          const list = await fetchBatchModel(targetAreas, "ecmwf_ifs025");
+          STATE.ecmwfModelUsed = "ecmwf_ifs025";
+          return list;
+        }
+      })();
+
+      const [eList, gList] = await Promise.all([
+        ecmwfPromise,
+        fetchBatchModel(targetAreas, "gfs_seamless")
+      ]);
+
+      targetAreas.forEach((area, idx) => {
+        const eData = eList[idx];
+        const gData = gList[idx];
+        if (!eData || !gData) return;
+        const { aligned, hasProbData } = alignAreaHours(eData, gData);
+        STATE.cache.set(area.id, {
+          ecmwf: eData,
+          gfs: gData,
+          elevation: eData.elevation ?? gData.elevation ?? null,
+          alignedHours: aligned,
+          hasProbData,
+          loading: false
+        });
+      });
+    }
+
+    function summarizeWindow(alignedHours, count) {
+      const slice = alignedHours.slice(0, count);
+      let peakE = 0, peakG = 0, totalE = 0, totalG = 0, maxSpread = 0, peakProb = null;
+      let earliest = null;
+      let anyE = false, anyG = false, agreeRain = false;
+
+      for (let i = 0; i < slice.length; i++) {
+        const h = slice[i];
+        peakE = Math.max(peakE, h.ecmwf.mm || 0);
+        peakG = Math.max(peakG, h.gfs.mm || 0);
+        totalE += h.ecmwf.mm || 0;
+        totalG += h.gfs.mm || 0;
+        if (h.tempDelta !== null) maxSpread = Math.max(maxSpread, Math.abs(h.tempDelta));
+        if (h.ecmwf.prob !== null && h.ecmwf.prob !== undefined) {
+          peakProb = peakProb === null ? h.ecmwf.prob : Math.max(peakProb, h.ecmwf.prob);
+        }
+        if (h.gfs.prob !== null && h.gfs.prob !== undefined) {
+          peakProb = peakProb === null ? h.gfs.prob : Math.max(peakProb, h.gfs.prob);
+        }
+        if (h.eRain) anyE = true;
+        if (h.gRain) anyG = true;
+        if ((h.eRain || h.gRain) && !earliest) earliest = h;
+        if (h.eRain && h.gRain) agreeRain = true;
+      }
+
+      let status = "dry";
+      if (agreeRain || (anyE && anyG)) status = "rain";
+      else if (anyE || anyG) status = "split";
+
+      return { peakE, peakG, totalE, totalG, maxSpread, peakProb, earliest, anyE, anyG, status };
+    }
+
+    /* =========================================================================
+       REFRESH ORCHESTRATION
+       ========================================================================= */
+    async function refreshAllAreas() {
+      const btn = document.getElementById("refresh-btn");
+      const icon = document.getElementById("refresh-icon");
+      const errBanner = document.getElementById("error-banner");
+      btn.disabled = true;
+      icon.classList.add("spin");
+      errBanner.classList.add("hidden");
+
+      try {
+        await fetchAreasBatch(STATE.areas);
+        document.getElementById("last-updated").textContent = `Last updated ${getSastNowClock()} SAST`;
+        document.getElementById("model-badge").textContent =
+          `${STATE.ecmwfModelUsed === "ecmwf_ifs" ? "ECMWF IFS 9 km" : "ECMWF IFS 0.25°"} vs NOAA GFS`;
+        document.getElementById("loading-view").classList.add("hidden");
+        document.getElementById("dashboard-view").classList.remove("hidden");
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        document.getElementById("error-banner-text").textContent =
+          `Open-Meteo fetch failed: ${err.message}`;
+        errBanner.classList.remove("hidden");
+        if (STATE.cache.size === 0) {
+          document.getElementById("loading-view").classList.add("hidden");
+        }
+      } finally {
+        btn.disabled = false;
+        icon.classList.remove("spin");
+      }
+    }
+
+    async function addAreaAndFetch(name, lat, lon) {
+      const dup = STATE.areas.find(a =>
+        Math.abs(a.lat - lat) < 0.002 && Math.abs(a.lon - lon) < 0.002
+      );
+      if (dup) {
+        STATE.activeAreaId = dup.id;
+        renderAll();
+        return false;
+      }
+
+      const area = {
+        id: `area-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        name: name.trim(),
+        lat: Number(lat.toFixed(4)),
+        lon: Number(lon.toFixed(4)),
+        pinned: false
+      };
+
+      STATE.areas.push(area);
+      STATE.cache.set(area.id, { loading: true });
+      persistAreas();
+      renderPresetChips();
+      renderAreasGrid();
+
+      try {
+        await fetchAreasBatch([area]);
+        STATE.activeAreaId = area.id;
+        renderAll();
+        return true;
+      } catch (err) {
+        STATE.cache.delete(area.id);
+        document.getElementById("error-banner-text").textContent =
+          `Could not fetch weather for ${area.name}: ${err.message}`;
+        document.getElementById("error-banner").classList.remove("hidden");
+        renderAreasGrid();
+        return false;
+      }
+    }
+
+    function removeArea(areaId) {
+      const target = STATE.areas.find(a => a.id === areaId);
+      if (!target || target.pinned) return;
+      STATE.areas = STATE.areas.filter(a => a.id !== areaId);
+      STATE.cache.delete(areaId);
+      if (STATE.activeAreaId === areaId) {
+        STATE.activeAreaId = HOME_AREA.id;
+      }
+      persistAreas();
+      renderAll();
+    }
+
+    /* =========================================================================
+       RENDERING: HEADER, AREAS GRID, PRESETS & SNAPSHOT TABLE
+       ========================================================================= */
+    function getActiveArea() {
+      return STATE.areas.find(a => a.id === STATE.activeAreaId) || HOME_AREA;
+    }
+
+    function renderHeader() {
+      const area = getActiveArea();
+      const entry = STATE.cache.get(area.id);
+      const elevStr = entry && entry.elevation !== null ? ` • ${Math.round(entry.elevation)}m` : "";
+      document.getElementById("header-title").textContent = area.name;
+      document.getElementById("header-badge").innerHTML =
+        `<span class="pulse-dot"></span>${area.lat.toFixed(4)}, ${area.lon.toFixed(4)} • ${escapeHtml(formatDistanceTag(area))}${elevStr}`;
+    }
+
+    function renderAreasGrid() {
+      const grid = document.getElementById("areas-grid");
+      grid.innerHTML = STATE.areas.map(area => {
+        const entry = STATE.cache.get(area.id);
+        const isActive = area.id === STATE.activeAreaId;
+        const removeBtn = area.pinned
+          ? `<span class="pill pill-neutral" style="font-size:0.65rem;">Home</span>`
+          : `<button type="button" class="area-remove" data-remove="${area.id}" title="Remove area" aria-label="Remove ${escapeHtml(area.name)}">×</button>`;
+
+        if (!entry || entry.loading) {
+          return `
+            <div class="area-card ${isActive ? "active" : ""}" data-select="${area.id}">
+              <div class="area-card-top">
+                <div>
+                  <div class="area-name">${escapeHtml(area.name)}</div>
+                  <div class="area-meta mono">${area.lat.toFixed(4)}, ${area.lon.toFixed(4)} • ${escapeHtml(formatDistanceTag(area))}</div>
+                </div>
+                ${removeBtn}
+              </div>
+              <div style="font-size:0.8rem; color:var(--text-muted); padding:10px 0;">Loading models…</div>
+            </div>
+          `;
+        }
+
+        const ec = entry.ecmwf.current;
+        const gc = entry.gfs.current;
+        const delta = ec.temperature_2m - gc.temperature_2m;
+        const sum24 = summarizeWindow(entry.alignedHours, 24);
+        const pillClass = sum24.status === "rain" ? "pill-rain" : (sum24.status === "split" ? "pill-split" : "pill-dry");
+        const pillText = sum24.status === "rain" ? "Agree: Rain" : (sum24.status === "split" ? "Models Split" : "Agree: Dry");
+
+        return `
+          <div class="area-card ${isActive ? "active" : ""}" data-select="${area.id}">
+            <div class="area-card-top">
+              <div>
+                <div class="area-name">${escapeHtml(area.name)}</div>
+                <div class="area-meta mono">${area.lat.toFixed(4)}, ${area.lon.toFixed(4)} • ${escapeHtml(formatDistanceTag(area))}</div>
+              </div>
+              ${removeBtn}
+            </div>
+            <div class="area-temps">
+              <div class="model-mini">
+                <span class="model-mini-label"><span class="dot-ecmwf"></span>ECMWF</span>
+                <span class="model-mini-val" style="color:var(--ecmwf);">${fmtNum(ec.temperature_2m, 1)}°</span>
+              </div>
+              <span class="pill pill-neutral mono" title="ECMWF minus GFS">${delta > 0 ? "+" : ""}${delta.toFixed(1)}°</span>
+              <div class="model-mini" style="text-align:right;">
+                <span class="model-mini-label" style="justify-content:flex-end;">GFS<span class="dot-gfs"></span></span>
+                <span class="model-mini-val" style="color:var(--gfs);">${fmtNum(gc.temperature_2m, 1)}°</span>
+              </div>
+            </div>
+            <div class="area-rain-row mono">
+              <span>24h Peak: <strong style="color:var(--ecmwf);">${sum24.peakE.toFixed(1)}</strong> / <strong style="color:var(--gfs);">${sum24.peakG.toFixed(1)}</strong> mm</span>
+              <span style="text-align:right;">Prob: <strong>${fmtProb(sum24.peakProb)}</strong></span>
+            </div>
+            <div class="area-card-foot">
+              <span class="mono">${sum24.earliest ? `${sum24.earliest.parts.dayName} ${sum24.earliest.parts.timePart}` : "No rain"}</span>
+              <span class="pill ${pillClass}">${pillText}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      grid.querySelectorAll("[data-select]").forEach(card => {
+        card.addEventListener("click", e => {
+          if (e.target.closest("[data-remove]")) return;
+          const id = card.getAttribute("data-select");
+          if (STATE.cache.has(id) && !STATE.cache.get(id).loading) {
+            STATE.activeAreaId = id;
+            renderAll();
+          }
+        });
+      });
+
+      grid.querySelectorAll("[data-remove]").forEach(btn => {
+        btn.addEventListener("click", e => {
+          e.stopPropagation();
+          removeArea(btn.getAttribute("data-remove"));
+        });
+      });
+    }
+
+    function renderSnapshotTable() {
+      const section = document.getElementById("snapshot-section");
+      const tbody = document.getElementById("snapshot-tbody");
+      if (STATE.areas.length < 2) {
+        section.classList.add("hidden");
+        return;
+      }
+      section.classList.remove("hidden");
+
+      tbody.innerHTML = STATE.areas.map(area => {
+        const entry = STATE.cache.get(area.id);
+        if (!entry || entry.loading) {
+          return `<tr><td><strong>${escapeHtml(area.name)}</strong></td><td colspan="8" style="color:var(--text-muted);">Loading…</td></tr>`;
+        }
+        const sum24 = summarizeWindow(entry.alignedHours, 24);
+        const pillClass = sum24.status === "rain" ? "pill-rain" : (sum24.status === "split" ? "pill-split" : "pill-dry");
+        const pillText = sum24.status === "rain" ? "Agree: Rain" : (sum24.status === "split" ? "Models Split" : "Agree: Dry");
+        const isActive = area.id === STATE.activeAreaId;
+        return `
+          <tr class="clickable-row ${isActive ? "active-row" : ""}" data-snap-select="${area.id}">
+            <td><strong>${escapeHtml(area.name)}</strong></td>
+            <td class="mono">${escapeHtml(formatDistanceTag(area))}</td>
+            <td class="mono" style="color:var(--ecmwf); font-weight:700;">${fmtNum(entry.ecmwf.current.temperature_2m, 1)}°</td>
+            <td class="mono" style="color:var(--gfs); font-weight:700;">${fmtNum(entry.gfs.current.temperature_2m, 1)}°</td>
+            <td class="mono">${sum24.maxSpread.toFixed(1)}°C</td>
+            <td class="mono">${sum24.totalE.toFixed(1)} / ${sum24.totalG.toFixed(1)} mm</td>
+            <td class="mono">${fmtProb(sum24.peakProb)}</td>
+            <td class="mono">${sum24.earliest ? `${sum24.earliest.parts.dayName} ${sum24.earliest.parts.timePart}` : "—"}</td>
+            <td><span class="pill ${pillClass}">${pillText}</span></td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.querySelectorAll("[data-snap-select]").forEach(row => {
+        row.addEventListener("click", () => {
+          STATE.activeAreaId = row.getAttribute("data-snap-select");
+          renderAll();
+        });
+      });
+    }
+
+    function renderPresetChips() {
+      const container = document.getElementById("preset-chips");
+      container.innerHTML = PRETORIA_PRESETS.map(p => {
+        const added = STATE.areas.some(a =>
+          Math.abs(a.lat - p.lat) < 0.002 && Math.abs(a.lon - p.lon) < 0.002
+        );
+        return `<button type="button" class="chip" data-preset="${escapeHtml(p.name)}" ${added ? "disabled" : ""}>${added ? "✓" : "+"} ${escapeHtml(p.name)}</button>`;
+      }).join("");
+
+      container.querySelectorAll("[data-preset]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const preset = PRETORIA_PRESETS.find(p => p.name === btn.getAttribute("data-preset"));
+          if (preset) addAreaAndFetch(preset.name, preset.lat, preset.lon);
+        });
+      });
+    }
+
+    /* =========================================================================
+       RENDERING: ACTIVE AREA BANNER, CURRENT CARDS, CHARTS & TABLE
+       ========================================================================= */
+    function renderActiveDetails() {
+      const area = getActiveArea();
+      const entry = STATE.cache.get(area.id);
+      if (!entry || entry.loading) return;
+
+      const hours = entry.alignedHours.slice(0, STATE.horizonHours);
+      const sum = summarizeWindow(entry.alignedHours, STATE.horizonHours);
+
+      // Consensus Banner
+      const banner = document.getElementById("consensus-banner");
+      const pill = document.getElementById("consensus-pill");
+      document.getElementById("banner-area-label").textContent = `${area.name} • Storm Consensus (${STATE.horizonHours}h)`;
+
+      banner.classList.remove("state-dry", "state-rain", "state-split");
+      pill.classList.remove("pill-dry", "pill-rain", "pill-split");
+
+      if (sum.status === "dry") {
+        banner.classList.add("state-dry");
+        pill.classList.add("pill-dry");
+        pill.textContent = "Agree: Dry";
+        document.getElementById("consensus-title").textContent = `Clear window across the next ${STATE.horizonHours}h`;
+        document.getElementById("consensus-desc").textContent = `Both ECMWF IFS and NOAA GFS stay below 0.2 mm/h and 40% probability.`;
+      } else if (sum.status === "rain") {
+        banner.classList.add("state-rain");
+        pill.classList.add("pill-rain");
+        pill.textContent = "Agree: Rain / Storms";
+        document.getElementById("consensus-title").textContent = `High confidence for rain in ${area.name}`;
+        document.getElementById("consensus-desc").textContent = `Both models flag measurable rainfall or storm risk within the next ${STATE.horizonHours}h.`;
+      } else {
+        banner.classList.add("state-split");
+        pill.classList.add("pill-split");
+        pill.textContent = "Models Split";
+        const wet = sum.anyE ? "ECMWF IFS" : "NOAA GFS";
+        const dry = sum.anyE ? "NOAA GFS" : "ECMWF IFS";
+        document.getElementById("consensus-title").textContent = `${wet} flags rain — ${dry} stays dry`;
+        document.getElementById("consensus-desc").textContent = `Classic Highveld divergence. Monitor radar before planning outdoor trips.`;
+      }
+
+      document.getElementById("metric-earliest").textContent = sum.earliest
+        ? `${sum.earliest.parts.dayName} ${sum.earliest.parts.timePart}`
+        : "None";
+      document.getElementById("metric-peak-rate").innerHTML =
+        `<span style="color:var(--ecmwf);">${sum.peakE.toFixed(1)}</span> / <span style="color:var(--gfs);">${sum.peakG.toFixed(1)}</span>`;
+      document.getElementById("metric-total-rain").innerHTML =
+        `<span style="color:var(--ecmwf);">${sum.totalE.toFixed(1)}</span> / <span style="color:var(--gfs);">${sum.totalG.toFixed(1)}</span> mm`;
+      document.getElementById("metric-max-delta").textContent = `${sum.maxSpread.toFixed(1)}°C`;
+
+      // Current Cards
+      const ec = entry.ecmwf.current;
+      const gc = entry.gfs.current;
+      document.getElementById("ecmwf-res-sub").textContent =
+        STATE.ecmwfModelUsed === "ecmwf_ifs" ? "ECMWF IFS 9 km" : "ECMWF IFS 0.25° (Fallback)";
+      document.getElementById("ecmwf-time").textContent = ec.time ? ec.time.slice(11, 16) : "--:--";
+      document.getElementById("ecmwf-icon").innerHTML = getWeatherSvg(ec.weather_code, "w-svg");
+      document.getElementById("ecmwf-temp").textContent = `${fmtNum(ec.temperature_2m, 1)}°`;
+      document.getElementById("ecmwf-desc").textContent = getWmoLabel(ec.weather_code);
+      document.getElementById("ecmwf-rain").textContent = `${fmtNum(ec.precipitation, 1)} mm`;
+      document.getElementById("ecmwf-wind").textContent = `${fmtNum(ec.wind_speed_10m, 0)} km/h`;
+      document.getElementById("ecmwf-hum").textContent = `${Math.round(ec.relative_humidity_2m ?? 0)}%`;
+      document.getElementById("ecmwf-cloud").textContent = `${Math.round(ec.cloud_cover ?? 0)}%`;
+
+      document.getElementById("gfs-time").textContent = gc.time ? gc.time.slice(11, 16) : "--:--";
+      document.getElementById("gfs-icon").innerHTML = getWeatherSvg(gc.weather_code, "w-svg");
+      document.getElementById("gfs-temp").textContent = `${fmtNum(gc.temperature_2m, 1)}°`;
+      document.getElementById("gfs-desc").textContent = getWmoLabel(gc.weather_code);
+      document.getElementById("gfs-rain").textContent = `${fmtNum(gc.precipitation, 1)} mm`;
+      document.getElementById("gfs-wind").textContent = `${fmtNum(gc.wind_speed_10m, 0)} km/h`;
+      document.getElementById("gfs-hum").textContent = `${Math.round(gc.relative_humidity_2m ?? 0)}%`;
+      document.getElementById("gfs-cloud").textContent = `${Math.round(gc.cloud_cover ?? 0)}%`;
+
+      const d = ec.temperature_2m - gc.temperature_2m;
+      document.getElementById("current-delta").textContent = `${d > 0 ? "+" : ""}${d.toFixed(1)}°C`;
+      document.getElementById("current-delta-sub").textContent =
+        Math.abs(d) < 0.5 ? "Tight agreement" : (d > 0 ? "ECMWF warmer" : "GFS warmer");
+
+      // Prob toggle availability
+      const probBtn = document.getElementById("rain-prob-btn");
+      probBtn.disabled = !entry.hasProbData;
+      if (!entry.hasProbData && STATE.rainChartMode === "prob") {
+        STATE.rainChartMode = "mm";
+        document.querySelectorAll(".rain-mode-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === "mm"));
+      }
+
+      renderTempChart(hours);
+      renderRainChart(hours);
+      renderHourlyTable(hours);
+    }
+
+    function renderTempChart(hours) {
+      const svg = document.getElementById("temp-chart-svg");
+      const tooltip = document.getElementById("temp-tooltip");
+      const wrap = document.getElementById("temp-chart-wrap");
+      if (!hours.length) return;
+
+      const W = 920, H = 265;
+      const pad = { top: 20, right: 20, bottom: 38, left: 46 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const temps = [];
+      hours.forEach(h => {
+        if (h.ecmwf.temp !== null) temps.push(h.ecmwf.temp);
+        if (h.gfs.temp !== null) temps.push(h.gfs.temp);
+      });
+      const minT = Math.floor(Math.min(...temps) - 2);
+      const maxT = Math.ceil(Math.max(...temps) + 2);
+      const rangeT = Math.max(1, maxT - minT);
+
+      const xOf = i => pad.left + (hours.length === 1 ? plotW / 2 : (i / (hours.length - 1)) * plotW);
+      const yOf = t => pad.top + plotH - ((t - minT) / rangeT) * plotH;
+
+      let gridSvg = "";
+      for (let s = 0; s <= 4; s++) {
+        const val = minT + (rangeT * s) / 4;
+        const y = yOf(val);
+        gridSvg += `
+          <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="var(--chart-grid)" stroke-width="1"/>
+          <text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">${Math.round(val)}°</text>
+        `;
+      }
+
+      const tickStep = STATE.horizonHours <= 24 ? 3 : (STATE.horizonHours <= 48 ? 6 : 12);
+      let axisSvg = "";
+      for (let i = 0; i < hours.length; i++) {
+        const x = xOf(i);
+        const p = hours[i].parts;
+        if (p.hourNum === 0 && i > 0) {
+          axisSvg += `<line x1="${x}" y1="${pad.top}" x2="${x}" y2="${pad.top + plotH}" stroke="var(--border-strong)" stroke-dasharray="3 4" stroke-width="1"/>`;
+        }
+        if (i % tickStep === 0) {
+          const lbl = p.hourNum === 0 || i === 0 ? `${p.dayName} ${p.timePart}` : p.timePart;
+          axisSvg += `<text x="${x}" y="${H - 12}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">${lbl}</text>`;
+        }
+      }
+
+      const up = hours.map((h, i) => `${xOf(i).toFixed(1)},${yOf(Math.max(h.ecmwf.temp, h.gfs.temp)).toFixed(1)}`);
+      const lo = hours.map((h, i) => `${xOf(i).toFixed(1)},${yOf(Math.min(h.ecmwf.temp, h.gfs.temp)).toFixed(1)}`).reverse();
+      const ePts = hours.map((h, i) => `${xOf(i).toFixed(1)},${yOf(h.ecmwf.temp).toFixed(1)}`).join(" ");
+      const gPts = hours.map((h, i) => `${xOf(i).toFixed(1)},${yOf(h.gfs.temp).toFixed(1)}`).join(" ");
+
+      svg.innerHTML = `
+        ${gridSvg}
+        ${axisSvg}
+        <path d="M ${up.join(" L ")} L ${lo.join(" L ")} Z" fill="var(--chart-band)"/>
+        <polyline fill="none" stroke="var(--gfs)" stroke-width="2.4" stroke-dasharray="6 4" stroke-linejoin="round" stroke-linecap="round" points="${gPts}"/>
+        <polyline fill="none" stroke="var(--ecmwf)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${ePts}"/>
+        <line id="temp-cross" x1="0" y1="${pad.top}" x2="0" y2="${pad.top + plotH}" stroke="var(--text-muted)" stroke-dasharray="4 4" stroke-width="1" opacity="0"/>
+        <circle id="temp-dot-e" r="4.5" fill="var(--ecmwf)" stroke="var(--bg-card)" stroke-width="2" opacity="0"/>
+        <circle id="temp-dot-g" r="4.5" fill="var(--gfs)" stroke="var(--bg-card)" stroke-width="2" opacity="0"/>
+        <rect id="temp-hit" x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;"/>
+      `;
+
+      const hit = document.getElementById("temp-hit");
+      const cross = document.getElementById("temp-cross");
+      const dotE = document.getElementById("temp-dot-e");
+      const dotG = document.getElementById("temp-dot-g");
+
+      const onMove = clientX => {
+        const rect = svg.getBoundingClientRect();
+        const relX = ((clientX - rect.left) / rect.width) * W;
+        const clamped = Math.max(pad.left, Math.min(W - pad.right, relX));
+        const idx = Math.round(((clamped - pad.left) / plotW) * (hours.length - 1));
+        const h = hours[Math.max(0, Math.min(hours.length - 1, idx))];
+        const cx = xOf(idx);
+
+        cross.setAttribute("x1", cx);
+        cross.setAttribute("x2", cx);
+        cross.setAttribute("opacity", "1");
+        dotE.setAttribute("cx", cx);
+        dotE.setAttribute("cy", yOf(h.ecmwf.temp));
+        dotE.setAttribute("opacity", "1");
+        dotG.setAttribute("cx", cx);
+        dotG.setAttribute("cy", yOf(h.gfs.temp));
+        dotG.setAttribute("opacity", "1");
+
+        const sign = h.tempDelta > 0 ? "+" : "";
+        tooltip.innerHTML = `
+          <div class="tt-time">${h.parts.dayLabel} • ${h.parts.timePart} SAST</div>
+          <div class="tt-row"><span><span class="dot-ecmwf"></span> ECMWF</span><span class="tt-val" style="color:var(--ecmwf);">${fmtNum(h.ecmwf.temp, 1)}°C</span></div>
+          <div class="tt-row"><span><span class="dot-gfs"></span> GFS</span><span class="tt-val" style="color:var(--gfs);">${fmtNum(h.gfs.temp, 1)}°C</span></div>
+          <div class="tt-row" style="margin-top:4px; padding-top:4px; border-top:1px solid rgba(148,163,184,0.2);"><span>Spread Δ</span><span class="tt-val">${sign}${fmtNum(h.tempDelta, 1)}°C</span></div>
+        `;
+        tooltip.classList.add("visible");
+        const wRect = wrap.getBoundingClientRect();
+        const pxX = (cx / W) * wRect.width;
+        const ttW = tooltip.offsetWidth || 185;
+        tooltip.style.left = `${pxX + ttW + 14 > wRect.width ? Math.max(6, pxX - ttW - 12) : pxX + 12}px`;
+        tooltip.style.top = "10px";
+      };
+
+      const onLeave = () => {
+        cross.setAttribute("opacity", "0");
+        dotE.setAttribute("opacity", "0");
+        dotG.setAttribute("opacity", "0");
+        tooltip.classList.remove("visible");
+      };
+
+      hit.addEventListener("mousemove", e => onMove(e.clientX));
+      hit.addEventListener("mouseleave", onLeave);
+      hit.addEventListener("touchstart", e => { if (e.touches[0]) onMove(e.touches[0].clientX); }, { passive: true });
+      hit.addEventListener("touchmove", e => { if (e.touches[0]) onMove(e.touches[0].clientX); }, { passive: true });
+    }
+
+    function renderRainChart(hours) {
+      const svg = document.getElementById("rain-chart-svg");
+      const tooltip = document.getElementById("rain-tooltip");
+      const wrap = document.getElementById("rain-chart-wrap");
+      if (!hours.length) return;
+
+      const isProb = STATE.rainChartMode === "prob";
+      document.getElementById("rain-chart-title").textContent = isProb
+        ? "Hourly Rain Probability Comparison (%)"
+        : "Hourly Rainfall Comparison (mm)";
+
+      const W = 920, H = 245;
+      const pad = { top: 20, right: 20, bottom: 38, left: 46 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      let maxVal = isProb ? 100 : 2.0;
+      if (!isProb) {
+        hours.forEach(h => {
+          maxVal = Math.max(maxVal, h.ecmwf.mm || 0, h.gfs.mm || 0);
+        });
+        maxVal = Math.ceil(maxVal * 1.15 * 2) / 2;
+      }
+
+      const yOf = v => pad.top + plotH - (Math.max(0, v) / maxVal) * plotH;
+      const groupW = plotW / hours.length;
+      const barW = Math.max(2, Math.min(11, groupW * 0.37));
+
+      let gridSvg = "";
+      for (let s = 0; s <= 4; s++) {
+        const val = (maxVal * s) / 4;
+        const y = yOf(val);
+        gridSvg += `
+          <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="var(--chart-grid)" stroke-width="1"/>
+          <text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">${isProb ? `${Math.round(val)}%` : val.toFixed(1)}</text>
+        `;
+      }
+
+      const tickStep = STATE.horizonHours <= 24 ? 3 : (STATE.horizonHours <= 48 ? 6 : 12);
+      let axisSvg = "";
+      let barsSvg = "";
+
+      for (let i = 0; i < hours.length; i++) {
+        const h = hours[i];
+        const cx = pad.left + (i + 0.5) * groupW;
+        if (h.parts.hourNum === 0 && i > 0) {
+          axisSvg += `<line x1="${(pad.left + i * groupW).toFixed(1)}" y1="${pad.top}" x2="${(pad.left + i * groupW).toFixed(1)}" y2="${pad.top + plotH}" stroke="var(--border-strong)" stroke-dasharray="3 4" stroke-width="1"/>`;
+        }
+        if (i % tickStep === 0) {
+          const lbl = h.parts.hourNum === 0 || i === 0 ? `${h.parts.dayName} ${h.parts.timePart}` : h.parts.timePart;
+          axisSvg += `<text x="${cx}" y="${H - 12}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">${lbl}</text>`;
+        }
+
+        const eV = isProb ? (h.ecmwf.prob ?? 0) : (h.ecmwf.mm ?? 0);
+        const gV = isProb ? (h.gfs.prob ?? 0) : (h.gfs.mm ?? 0);
+        const eY = yOf(eV), gY = yOf(gV);
+        const eH = pad.top + plotH - eY, gH = pad.top + plotH - gY;
+
+        if (eH > 0.5) barsSvg += `<rect x="${(cx - barW - 0.5).toFixed(1)}" y="${eY.toFixed(1)}" width="${barW.toFixed(1)}" height="${eH.toFixed(1)}" rx="2" fill="var(--ecmwf)" opacity="0.92"/>`;
+        if (gH > 0.5) barsSvg += `<rect x="${(cx + 0.5).toFixed(1)}" y="${gY.toFixed(1)}" width="${barW.toFixed(1)}" height="${gH.toFixed(1)}" rx="2" fill="var(--gfs)" opacity="0.92"/>`;
+      }
+
+      svg.innerHTML = `
+        ${gridSvg}
+        ${axisSvg}
+        ${barsSvg}
+        <rect id="rain-col" x="0" y="${pad.top}" width="${groupW}" height="${plotH}" fill="var(--bg-subtle)" opacity="0"/>
+        <rect id="rain-hit" x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;"/>
+      `;
+
+      const hit = document.getElementById("rain-hit");
+      const col = document.getElementById("rain-col");
+
+      const onMove = clientX => {
+        const rect = svg.getBoundingClientRect();
+        const relX = ((clientX - rect.left) / rect.width) * W;
+        const idx = Math.max(0, Math.min(hours.length - 1, Math.floor((relX - pad.left) / groupW)));
+        const h = hours[idx];
+        const colX = pad.left + idx * groupW;
+
+        col.setAttribute("x", colX);
+        col.setAttribute("opacity", "1");
+
+        tooltip.innerHTML = `
+          <div class="tt-time">${h.parts.dayLabel} • ${h.parts.timePart} SAST</div>
+          <div class="tt-row"><span><span class="dot-ecmwf"></span> ECMWF</span><span class="tt-val" style="color:var(--ecmwf);">${fmtNum(h.ecmwf.mm, 1)} mm • ${fmtProb(h.ecmwf.prob)}</span></div>
+          <div class="tt-row"><span><span class="dot-gfs"></span> GFS</span><span class="tt-val" style="color:var(--gfs);">${fmtNum(h.gfs.mm, 1)} mm • ${fmtProb(h.gfs.prob)}</span></div>
+        `;
+        tooltip.classList.add("visible");
+        const wRect = wrap.getBoundingClientRect();
+        const pxX = ((colX + groupW / 2) / W) * wRect.width;
+        const ttW = tooltip.offsetWidth || 190;
+        tooltip.style.left = `${pxX + ttW + 14 > wRect.width ? Math.max(6, pxX - ttW - 12) : pxX + 12}px`;
+        tooltip.style.top = "10px";
+      };
+
+      const onLeave = () => {
+        col.setAttribute("opacity", "0");
+        tooltip.classList.remove("visible");
+      };
+
+      hit.addEventListener("mousemove", e => onMove(e.clientX));
+      hit.addEventListener("mouseleave", onLeave);
+      hit.addEventListener("touchstart", e => { if (e.touches[0]) onMove(e.touches[0].clientX); }, { passive: true });
+      hit.addEventListener("touchmove", e => { if (e.touches[0]) onMove(e.touches[0].clientX); }, { passive: true });
+    }
+
+    function renderHourlyTable(hours) {
+      const tbody = document.getElementById("hourly-tbody");
+      const filtered = STATE.tableFilter === "rain"
+        ? hours.filter(h => h.consensus !== "dry")
+        : hours;
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-table">No rain or model splits in the next ${STATE.horizonHours}h.</td></tr>`;
+        return;
+      }
+
+      let html = "";
+      let lastDate = "";
+      for (const h of filtered) {
+        if (h.parts.datePart !== lastDate) {
+          lastDate = h.parts.datePart;
+          html += `<tr class="day-sep"><td colspan="8">${h.parts.dayLabel}</td></tr>`;
+        }
+        const sign = h.tempDelta > 0 ? "+" : "";
+        const pillClass = h.consensus === "rain" ? "pill-rain" : (h.consensus === "split" ? "pill-split" : "pill-dry");
+        const pillText = h.consensus === "rain" ? "Agree: Rain" : (h.consensus === "split" ? "Models Split" : "Agree: Dry");
+
+        html += `
+          <tr>
+            <td class="mono"><strong>${h.parts.timePart}</strong></td>
+            <td>
+              <span class="cell-inline">
+                <span title="ECMWF: ${escapeHtml(getWmoLabel(h.ecmwf.code))}">${getWeatherSvg(h.ecmwf.code, "w-svg-sm")}</span>
+                <span style="color:var(--text-muted);">/</span>
+                <span title="GFS: ${escapeHtml(getWmoLabel(h.gfs.code))}">${getWeatherSvg(h.gfs.code, "w-svg-sm")}</span>
+              </span>
+            </td>
+            <td class="mono" style="color:var(--ecmwf); font-weight:700;">${fmtNum(h.ecmwf.temp, 1)}°</td>
+            <td class="mono" style="color:var(--gfs); font-weight:700;">${fmtNum(h.gfs.temp, 1)}°</td>
+            <td class="mono">${sign}${fmtNum(h.tempDelta, 1)}°</td>
+            <td class="mono ${h.eRain ? "rain-ecmwf" : ""}">${fmtNum(h.ecmwf.mm, 1)} mm <span style="color:var(--text-muted);">(${fmtProb(h.ecmwf.prob)})</span></td>
+            <td class="mono ${h.gRain ? "rain-gfs" : ""}">${fmtNum(h.gfs.mm, 1)} mm <span style="color:var(--text-muted);">(${fmtProb(h.gfs.prob)})</span></td>
+            <td><span class="pill ${pillClass}">${pillText}</span></td>
+          </tr>
+        `;
+      }
+      tbody.innerHTML = html;
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderPresetChips();
+      renderAreasGrid();
+      renderSnapshotTable();
+      renderActiveDetails();
+    }
+
+    /* =========================================================================
+       LIVE GEOCODING SEARCH & CUSTOM COORDINATES
+       ========================================================================= */
+    let searchTimer = null;
+    async function runGeocodingSearch(query) {
+      const msg = document.getElementById("search-msg");
+      const listEl = document.getElementById("search-results");
+      const q = query.trim();
+      if (q.length < 2) {
+        listEl.innerHTML = "";
+        msg.className = "form-msg";
+        msg.textContent = "Type at least 2 characters to search South African suburbs.";
+        return;
+      }
+
+      msg.className = "form-msg";
+      msg.textContent = "Searching Open-Meteo Geocoding…";
+      listEl.innerHTML = "";
+
+      try {
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=en&format=json&countryCode=ZA`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const results = (data.results || []).map(r => ({
+          ...r,
+          distKm: haversineKm(HOME_AREA.lat, HOME_AREA.lon, r.latitude, r.longitude)
+        })).sort((a, b) => a.distKm - b.distKm);
+
+        if (!results.length) {
+          msg.className = "form-msg warn";
+          msg.textContent = "No matches found. Try a broader suburb name or use the Custom Coordinates tab.";
+          return;
+        }
+
+        msg.className = "form-msg ok";
+        msg.textContent = `Found ${results.length} match${results.length === 1 ? "" : "es"}, sorted by proximity to Hatfield.`;
+        listEl.innerHTML = results.map((r, i) => `
+          <div class="search-item">
+            <div>
+              <strong>${escapeHtml(r.name)}</strong>
+              <div class="search-item-sub mono">
+                ${escapeHtml(r.admin1 || "South Africa")} • ${r.latitude.toFixed(4)}, ${r.longitude.toFixed(4)} • ${r.distKm.toFixed(1)} km ${bearingFromHatfield(r.latitude, r.longitude)}
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" data-geo-idx="${i}">+ Add</button>
+          </div>
+        `).join("");
+
+        listEl.querySelectorAll("[data-geo-idx]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const item = results[Number(btn.getAttribute("data-geo-idx"))];
+            btn.disabled = true;
+            btn.textContent = "Adding…";
+            await addAreaAndFetch(item.name, item.latitude, item.longitude);
+            btn.textContent = "Added";
+          });
+        });
+      } catch (err) {
+        msg.className = "form-msg error";
+        msg.textContent = `Search failed: ${err.message}`;
+      }
+    }
+
+    /* =========================================================================
+       EVENT LISTENERS & INITIALIZATION
+       ========================================================================= */
+    document.getElementById("theme-btn").addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme");
+      applyTheme(cur === "dark" ? "light" : "dark");
+    });
+
+    document.getElementById("refresh-btn").addEventListener("click", refreshAllAreas);
+    document.getElementById("retry-btn").addEventListener("click", refreshAllAreas);
+
+    document.getElementById("toggle-drawer-btn").addEventListener("click", () => {
+      const drawer = document.getElementById("add-area-drawer");
+      const open = drawer.classList.toggle("hidden") === false;
+      document.getElementById("toggle-drawer-btn").textContent = open ? "Close Add Area" : "+ Add Area in Pretoria";
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== `tab-${target}`));
+      });
+    });
+
+    document.getElementById("search-form").addEventListener("submit", e => {
+      e.preventDefault();
+      clearTimeout(searchTimer);
+      runGeocodingSearch(document.getElementById("search-input").value);
+    });
+
+    document.getElementById("search-input").addEventListener("input", e => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => runGeocodingSearch(e.target.value), 420);
+    });
+
+    // Smart paste "-25.7487, 28.2380" into latitude field
+    document.getElementById("custom-lat").addEventListener("input", e => {
+      const val = e.target.value;
+      if (val.includes(",")) {
+        const parts = val.split(",").map(s => s.trim());
+        if (parts.length === 2 && !Number.isNaN(parseFloat(parts[0])) && !Number.isNaN(parseFloat(parts[1]))) {
+          document.getElementById("custom-lat").value = parts[0];
+          document.getElementById("custom-lon").value = parts[1];
+        }
+      }
+    });
+
+    document.getElementById("custom-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const name = document.getElementById("custom-name").value.trim();
+      const lat = parseFloat(document.getElementById("custom-lat").value.trim());
+      const lon = parseFloat(document.getElementById("custom-lon").value.trim());
+      const msg = document.getElementById("custom-msg");
+
+      if (!name) {
+        msg.className = "form-msg error";
+        msg.textContent = "Please enter an area name.";
+        return;
+      }
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+        msg.className = "form-msg error";
+        msg.textContent = "Invalid coordinates. Latitude must be -90..90 and Longitude -180..180.";
+        return;
+      }
+
+      const dist = haversineKm(HOME_AREA.lat, HOME_AREA.lon, lat, lon);
+      if (dist > 150) {
+        msg.className = "form-msg warn";
+        msg.textContent = `Note: This location is ${dist.toFixed(0)} km from Hatfield — added anyway.`;
+      } else {
+        msg.className = "form-msg ok";
+        msg.textContent = `Added ${name} (${dist.toFixed(1)} km from Hatfield).`;
+      }
+
+      await addAreaAndFetch(name, lat, lon);
+      e.target.reset();
+    });
+
+    document.querySelectorAll(".horizon-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".horizon-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        STATE.horizonHours = Number(btn.dataset.hours);
+        renderActiveDetails();
+      });
+    });
+
+    document.querySelectorAll(".rain-mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        document.querySelectorAll(".rain-mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        STATE.rainChartMode = btn.dataset.mode;
+        renderActiveDetails();
+      });
+    });
+
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        STATE.tableFilter = btn.dataset.filter;
+        renderActiveDetails();
+      });
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      applyTheme(loadTheme());
+      STATE.areas = loadSavedAreas();
+      STATE.activeAreaId = HOME_AREA.id;
+      refreshAllAreas();
+    });
+  </script>
+</body>
+</html>

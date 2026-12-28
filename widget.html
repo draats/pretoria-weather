@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pretoria Model Consensus Widget</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & 4 THEMES (dark | amoled | light | sky)
+       ========================================================================= */
+    :root, [data-theme="dark"] {
+      --page-bg: #070b14;
+      --page-text: #f1f5f9;
+      --page-muted: #94a3b8;
+      --panel-bg: #111827;
+      --panel-border: rgba(148, 163, 184, 0.16);
+      --input-bg: #0b1220;
+
+      /* Widget Surface */
+      --w-bg: linear-gradient(155deg, #131c31 0%, #0d1424 100%);
+      --w-border: rgba(148, 163, 184, 0.22);
+      --w-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --w-text: #f8fafc;
+      --w-text-sub: #94a3b8;
+      --w-text-muted: #64748b;
+      --w-divider: rgba(148, 163, 184, 0.14);
+      --w-chip-bg: rgba(148, 163, 184, 0.11);
+      --w-track: rgba(148, 163, 184, 0.15);
+
+      /* Models */
+      --ec: #38bdf8;
+      --ec-soft: rgba(56, 189, 248, 0.16);
+      --gfs: #fb923c;
+      --gfs-soft: rgba(251, 146, 60, 0.16);
+
+      /* Status */
+      --ok: #10b981;
+      --ok-bg: rgba(16, 185, 129, 0.16);
+      --rain: #38bdf8;
+      --rain-bg: rgba(56, 189, 248, 0.18);
+      --split: #f59e0b;
+      --split-bg: rgba(245, 158, 11, 0.2);
+
+      --shadow-widget: 0 18px 42px -18px rgba(0, 0, 0, 0.72);
+    }
+
+    [data-theme="amoled"] {
+      --page-bg: #000000;
+      --panel-bg: #0a0a0a;
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --input-bg: #121212;
+
+      --w-bg: #000000;
+      --w-border: rgba(255, 255, 255, 0.18);
+      --w-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --w-text: #ffffff;
+      --w-text-sub: #a1a1aa;
+      --w-text-muted: #71717a;
+      --w-divider: rgba(255, 255, 255, 0.12);
+      --w-chip-bg: rgba(255, 255, 255, 0.08);
+      --w-track: rgba(255, 255, 255, 0.12);
+
+      --ec: #22d3ee;
+      --gfs: #fbbf24;
+      --ok: #34d399;
+      --ok-bg: rgba(52, 211, 153, 0.16);
+      --rain: #22d3ee;
+      --rain-bg: rgba(34, 211, 238, 0.18);
+      --split: #f59e0b;
+      --split-bg: rgba(245, 158, 11, 0.2);
+      --shadow-widget: 0 14px 36px -14px rgba(0, 0, 0, 0.9);
+    }
+
+    [data-theme="light"] {
+      --page-bg: #e2e8f0;
+      --page-text: #0f172a;
+      --page-muted: #475569;
+      --panel-bg: #ffffff;
+      --panel-border: rgba(15, 23, 42, 0.11);
+      --input-bg: #f1f5f9;
+
+      --w-bg: linear-gradient(155deg, #ffffff 0%, #f1f5f9 100%);
+      --w-border: rgba(15, 23, 42, 0.14);
+      --w-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --w-text: #0f172a;
+      --w-text-sub: #475569;
+      --w-text-muted: #64748b;
+      --w-divider: rgba(15, 23, 42, 0.1);
+      --w-chip-bg: rgba(15, 23, 42, 0.06);
+      --w-track: rgba(15, 23, 42, 0.1);
+
+      --ec: #0284c7;
+      --ec-soft: rgba(2, 132, 199, 0.12);
+      --gfs: #ea580c;
+      --gfs-soft: rgba(234, 88, 12, 0.12);
+
+      --ok: #059669;
+      --ok-bg: rgba(5, 150, 105, 0.13);
+      --rain: #0284c7;
+      --rain-bg: rgba(2, 132, 199, 0.13);
+      --split: #d97706;
+      --split-bg: rgba(217, 119, 6, 0.14);
+      --shadow-widget: 0 16px 34px -16px rgba(15, 23, 42, 0.25);
+    }
+
+    [data-theme="sky"] {
+      --page-bg: #0c2340;
+      --page-text: #f8fafc;
+      --page-muted: #bfdbfe;
+      --panel-bg: rgba(12, 35, 64, 0.9);
+      --panel-border: rgba(147, 197, 253, 0.24);
+      --input-bg: rgba(7, 22, 42, 0.8);
+
+      --w-bg: linear-gradient(145deg, #0ea5e9 0%, #0369a1 58%, #075985 100%);
+      --w-border: rgba(255, 255, 255, 0.28);
+      --w-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      --w-text: #ffffff;
+      --w-text-sub: rgba(255, 255, 255, 0.82);
+      --w-text-muted: rgba(255, 255, 255, 0.65);
+      --w-divider: rgba(255, 255, 255, 0.2);
+      --w-chip-bg: rgba(255, 255, 255, 0.16);
+      --w-track: rgba(255, 255, 255, 0.2);
+
+      --ec: #e0f2fe;
+      --gfs: #fde047;
+
+      --ok: #a7f3d0;
+      --ok-bg: rgba(16, 185, 129, 0.35);
+      --rain: #e0f2fe;
+      --rain-bg: rgba(14, 165, 233, 0.45);
+      --split: #fef08a;
+      --split-bg: rgba(245, 158, 11, 0.42);
+      --shadow-widget: 0 18px 38px -16px rgba(2, 132, 199, 0.55);
+    }
+
+    /* =========================================================================
+       BASE RESET
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--page-bg);
+      color: var(--page-text);
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    .tab-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================================
+       FRAME=1 FULL-BLEED SNAPSHOT MODE
+       ========================================================================= */
+    body.frame-mode {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      background: transparent;
+    }
+
+    body.frame-mode .preview-shell {
+      padding: 0;
+      margin: 0;
+      max-width: none;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    body.frame-mode .widget-stage {
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+    }
+
+    body.frame-mode .widget-card {
+      width: 100vw !important;
+      height: 100vh !important;
+      border-radius: 18px;
+      box-shadow: none;
+    }
+
+    body.frame-mode .setup-panel,
+    body.frame-mode .stage-bar {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       PREVIEW MODE SHELL
+       ========================================================================= */
+    .preview-shell {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 20px 14px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .stage-bar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--page-muted);
+    }
+
+    .stage-title {
+      font-weight: 700;
+      color: var(--page-text);
+      font-size: 0.9rem;
+    }
+
+    .size-pills {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .size-pill {
+      border: none;
+      background: transparent;
+      color: var(--page-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .size-pill.active {
+      background: var(--ec);
+      color: #090e1a;
+    }
+
+    .widget-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0;
+    }
+
+    /* =========================================================================
+       THE 4x2 WIDGET CARD (Strict 2:1, Container-Fluid Clamp Scaling)
+       ========================================================================= */
+    .widget-card {
+      width: 360px;
+      height: 180px;
+      background: var(--w-bg);
+      border: 1px solid var(--w-border);
+      box-shadow: var(--shadow-widget), var(--w-inner-glow);
+      border-radius: 22px;
+      color: var(--w-text);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      padding: clamp(7px, 2.4vh, 12px) clamp(10px, 3vw, 15px);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      position: relative;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    /* ZONE 1: TOP HEADER BAR (~22% height) */
+    .w-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 0;
+      flex: 0 0 21%;
+    }
+
+    .w-loc {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .w-pin-svg {
+      width: clamp(11px, 3.1vw, 14px);
+      height: clamp(11px, 3.1vw, 14px);
+      color: var(--ec);
+      flex-shrink: 0;
+    }
+
+    .w-name {
+      font-size: clamp(11.5px, 3.3vw, 14px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .w-pta {
+      font-size: clamp(8.5px, 2.1vw, 10px);
+      font-weight: 700;
+      color: var(--w-text-muted);
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+
+    .w-cond-svg {
+      width: clamp(14px, 3.8vw, 17px);
+      height: clamp(14px, 3.8vw, 17px);
+      flex-shrink: 0;
+    }
+
+    .w-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: clamp(8px, 2.2vw, 9.5px);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-dry { background: var(--ok-bg); color: var(--ok); }
+    .status-rain { background: var(--rain-bg); color: var(--rain); }
+    .status-split { background: var(--split-bg); color: var(--split); }
+
+    .w-time-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: clamp(8.5px, 2.2vw, 10px);
+      font-weight: 600;
+      color: var(--w-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stale-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--split);
+      display: none;
+    }
+
+    .stale-dot.visible {
+      display: inline-block;
+    }
+
+    .w-refresh-btn {
+      background: transparent;
+      border: none;
+      color: var(--w-text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    .w-refresh-btn:hover {
+      background: var(--w-chip-bg);
+      color: var(--w-text);
+    }
+
+    .w-refresh-btn svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    .spinning {
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ZONE 2: MIDDLE MODEL COMPARISON ROW (~44% height) */
+    .w-mid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 44%;
+      min-height: 0;
+      padding: 2px 0;
+    }
+
+    .model-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .model-col.right {
+      align-items: flex-end;
+      text-align: right;
+    }
+
+    .model-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: clamp(8px, 2.2vw, 9.5px);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--w-text-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .m-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .m-dot.ec { background: var(--ec); }
+    .m-dot.gfs { background: var(--gfs); }
+
+    .model-temp {
+      font-size: clamp(22px, 7.6vw, 32px);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      transition: opacity 0.2s ease;
+    }
+
+    .model-temp.ec { color: var(--ec); }
+    .model-temp.gfs { color: var(--gfs); }
+
+    .model-rain {
+      font-size: clamp(8.5px, 2.4vw, 10.5px);
+      font-weight: 600;
+      color: var(--w-text-sub);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .delta-chip {
+      background: var(--w-chip-bg);
+      border: 1px solid var(--w-divider);
+      border-radius: 999px;
+      padding: clamp(3px, 1vh, 5px) clamp(6px, 2vw, 9px);
+      font-size: clamp(9.5px, 2.6vw, 11.5px);
+      font-weight: 800;
+      color: var(--w-text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      line-height: 1;
+    }
+
+    .delta-chip.warn {
+      background: var(--split-bg);
+      color: var(--split);
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    /* ZONE 3: BOTTOM 6-HOUR MINI CONSENSUS STRIP (~35% height) */
+    .w-strip {
+      flex: 0 0 34%;
+      border-top: 1px solid var(--w-divider);
+      padding-top: clamp(4px, 1.4vh, 7px);
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      position: relative;
+      min-height: 0;
+    }
+
+    .hr-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 1px;
+      min-width: 0;
+      position: relative;
+    }
+
+    .hr-split-dot {
+      position: absolute;
+      top: -2px;
+      right: 6px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--split);
+      opacity: 0;
+    }
+
+    .hr-split-dot.on {
+      opacity: 1;
+    }
+
+    .bars-pair {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 2px;
+      width: 100%;
+      height: clamp(16px, 11vh, 26px);
+    }
+
+    .bar-track {
+      width: clamp(5px, 1.7vw, 8px);
+      height: 100%;
+      background: var(--w-track);
+      border-radius: 3px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      width: 100%;
+      border-radius: 3px;
+      min-height: 2px;
+      transition: height 0.25s ease;
+    }
+
+    .bar-fill.ec { background: var(--ec); }
+    .bar-fill.gfs { background: var(--gfs); }
+
+    .hr-temp {
+      font-size: clamp(8.5px, 2.3vw, 10px);
+      font-weight: 700;
+      color: var(--w-text);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+    }
+
+    .hr-label {
+      font-size: clamp(7.5px, 2.1vw, 9px);
+      font-weight: 600;
+      color: var(--w-text-muted);
+      line-height: 1.05;
+    }
+
+    .strip-legend {
+      position: absolute;
+      top: clamp(2px, 1vh, 5px);
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 7px;
+      font-weight: 700;
+      color: var(--w-text-muted);
+      letter-spacing: 0.03em;
+      pointer-events: none;
+    }
+
+    .leg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .leg-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+    }
+
+    .leg-dot.ec { background: var(--ec); }
+    .leg-dot.gfs { background: var(--gfs); }
+
+    /* =========================================================================
+       SETUP & PREVIEW PANEL (Hidden when ?frame=1)
+       ========================================================================= */
+    .setup-panel {
+      width: 100%;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      color: var(--page-text);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-head h2 {
+      font-size: 0.96rem;
+      font-weight: 700;
+    }
+
+    .panel-sub {
+      font-size: 0.76rem;
+      color: var(--page-muted);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--page-muted);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .row-3 {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .input, .select {
+      width: 100%;
+      background: var(--input-bg);
+      color: var(--page-text);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--ec);
+    }
+
+    .theme-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .t-pill {
+      border: 1px solid var(--panel-border);
+      background: var(--input-bg);
+      color: var(--page-muted);
+      font-size: 0.77rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .t-pill.active {
+      background: var(--ec);
+      color: #090e1a;
+      border-color: transparent;
+    }
+
+    .url-box {
+      background: var(--input-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.73rem;
+      word-break: break-all;
+      color: var(--ec);
+      line-height: 1.4;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--panel-border);
+      background: var(--input-bg);
+      color: var(--page-text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      border-color: var(--ec);
+    }
+
+    .btn-primary {
+      background: var(--ec);
+      color: #090e1a;
+      border-color: transparent;
+    }
+
+    .setup-note {
+      font-size: 0.75rem;
+      color: var(--page-muted);
+      line-height: 1.48;
+      border-top: 1px solid var(--panel-border);
+      padding-top: 10px;
+    }
+
+    .copy-feedback {
+      font-size: 0.75rem;
+      color: var(--ok);
+      font-weight: 600;
+      align-self: center;
+    }
+
+    @media (max-width: 480px) {
+      .row-3 { grid-template-columns: 1fr 1fr; }
+      .row-3 > :first-child { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="preview-shell">
+    <!-- PREVIEW SIZE BAR (hidden when ?frame=1) -->
+    <div class="stage-bar">
+      <span class="stage-title">4×2 Android Widget Preview</span>
+      <div class="size-pills" role="group" aria-label="Preview size">
+        <button type="button" class="size-pill" data-w="320" data-h="160">320×160</button>
+        <button type="button" class="size-pill active" data-w="360" data-h="180">360×180</button>
+        <button type="button" class="size-pill" data-w="400" data-h="200">400×200</button>
+      </div>
+    </div>
+
+    <!-- WIDGET STAGE -->
+    <div class="widget-stage">
+      <article id="widget-card" class="widget-card" role="region" aria-label="Pretoria Weather Model Consensus Widget">
+        <!-- ZONE 1: HEADER -->
+        <div class="w-header">
+          <div class="w-loc">
+            <svg class="w-pin-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+              <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+            <span id="w-name" class="w-name">Hatfield</span>
+            <span class="w-pta">PTA</span>
+            <span id="w-cond-icon"></span>
+          </div>
+          <div class="w-right">
+            <span id="w-status-badge" class="status-badge status-dry">AGREE · DRY</span>
+            <span class="w-time-wrap">
+              <span id="w-stale-dot" class="stale-dot" title="Showing cached data — refresh failed"></span>
+              <span id="w-time">--:--</span>
+            </span>
+            <button type="button" id="w-refresh-btn" class="w-refresh-btn" title="Refresh forecast" aria-label="Refresh forecast">
+              <svg id="w-refresh-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                <polyline points="21 3 21 9 15 9"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- ZONE 2: MODEL COMPARISON ROW -->
+        <div class="w-mid">
+          <div class="model-col">
+            <span class="model-tag"><span class="m-dot ec"></span><span id="w-ec-label">ECMWF · IFS 9km</span></span>
+            <span id="w-ec-temp" class="model-temp ec">--°</span>
+            <span id="w-ec-rain" class="model-rain">Dry · 0.0mm</span>
+          </div>
+
+          <div id="w-delta-chip" class="delta-chip" title="ECMWF vs GFS temperature spread">Δ --°</div>
+
+          <div class="model-col right">
+            <span class="model-tag">GFS · NOAA<span class="m-dot gfs"></span></span>
+            <span id="w-gfs-temp" class="model-temp gfs">--°</span>
+            <span id="w-gfs-rain" class="model-rain">Dry · 0.0mm</span>
+          </div>
+        </div>
+
+        <!-- ZONE 3: 6-HOUR MINI CONSENSUS STRIP -->
+        <div id="w-strip" class="w-strip">
+          <div class="strip-legend" aria-hidden="true">
+            <span class="leg-item"><span class="leg-dot ec"></span>EC</span>
+            <span class="leg-item"><span class="leg-dot gfs"></span>GFS</span>
+          </div>
+          <!-- 6 mini columns injected by JS -->
+        </div>
+      </article>
+    </div>
+
+    <!-- SETUP & PREVIEW PANEL (Hidden when ?frame=1) -->
+    <section class="setup-panel" aria-label="Widget Setup and Preview">
+      <div class="panel-head">
+        <div>
+          <h2>Widget Setup &amp; Preview</h2>
+          <div class="panel-sub">Configure your suburb and theme, then copy the <code>?frame=1</code> URL into AnyWidget.</div>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="preset-select">Pretoria Suburb Preset</label>
+        <select id="preset-select" class="select"></select>
+      </div>
+
+      <div class="row-3">
+        <div class="field-group">
+          <label class="field-label" for="cfg-name">Name</label>
+          <input id="cfg-name" type="text" class="input" value="Hatfield" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="cfg-lat">Latitude</label>
+          <input id="cfg-lat" type="text" class="input" value="-25.7487" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="cfg-lon">Longitude</label>
+          <input id="cfg-lon" type="text" class="input" value="28.2380" />
+        </div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Widget Theme</span>
+        <div class="theme-pills" role="group" aria-label="Theme selector">
+          <button type="button" class="t-pill active" data-theme="dark">Dark</button>
+          <button type="button" class="t-pill" data-theme="amoled">AMOLED</button>
+          <button type="button" class="t-pill" data-theme="light">Light</button>
+          <button type="button" class="t-pill" data-theme="sky">Sky</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="cfg-dashboard">Optional Full Dashboard URL (opens on tap)</label>
+        <input id="cfg-dashboard" type="url" class="input" placeholder="e.g. https://your-site.netlify.app/index.html" />
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">Ready-to-Paste Widget URL (?frame=1)</span>
+        <div id="generated-url" class="url-box"></div>
+        <div class="btn-row">
+          <button type="button" id="copy-url-btn" class="btn btn-primary">Copy URL</button>
+          <button type="button" id="apply-btn" class="btn">Apply Changes</button>
+          <a id="frame-preview-link" class="btn" href="?frame=1" target="_blank" rel="noopener">Preview Full-Bleed (?frame=1)</a>
+          <span id="copy-feedback" class="copy-feedback"></span>
+        </div>
+      </div>
+
+      <p class="setup-note">
+        1. Upload this file as <code>widget.html</code> alongside your main <code>index.html</code> on Netlify Drop or GitHub Pages.<br />
+        2. Copy the <strong>?frame=1</strong> URL above and paste it into <strong>AnyWidget</strong> (or any Android website-snapshot widget) sized at <strong>4×2</strong>.<br />
+        3. Cached weather loads instantly on open and auto-refreshes every 15 minutes. Data: Open-Meteo (CC BY 4.0).
+      </p>
+    </section>
+  </div>
+
+  <script>
+    /* =========================================================================
+       PRESETS & CONSTANTS
+       ========================================================================= */
+    const PRESETS = [
+      { name: "Hatfield", lat: -25.7487, lon: 28.2380 },
+      { name: "Brooklyn", lat: -25.7701, lon: 28.2366 },
+      { name: "Waterkloof", lat: -25.7792, lon: 28.2383 },
+      { name: "Menlyn", lat: -25.7842, lon: 28.2756 },
+      { name: "Lynnwood", lat: -25.7611, lon: 28.2636 },
+      { name: "Groenkloof", lat: -25.7753, lon: 28.2183 },
+      { name: "Pretoria Central", lat: -25.7545, lon: 28.1933 },
+      { name: "Montana", lat: -25.6769, lon: 28.2353 },
+      { name: "Centurion", lat: -25.8589, lon: 28.1858 },
+      { name: "Silverton", lat: -25.7298, lon: 28.3024 }
+    ];
+
+    const TZ = "Africa/Johannesburg";
+    const RAIN_MM_THRESHOLD = 0.2;
+    const RAIN_PROB_THRESHOLD = 45;
+    const REFRESH_MS = 15 * 60 * 1000;
+
+    /* =========================================================================
+       READ URL PARAMETERS
+       ========================================================================= */
+    const params = new URLSearchParams(window.location.search);
+    const parsedLat = parseFloat(params.get("lat"));
+    const parsedLon = parseFloat(params.get("lon"));
+    const validThemes = new Set(["dark", "light", "amoled", "sky"]);
+    const rawTheme = (params.get("theme") || "dark").toLowerCase();
+
+    const CONFIG = {
+      lat: Number.isFinite(parsedLat) ? parsedLat : -25.7487,
+      lon: Number.isFinite(parsedLon) ? parsedLon : 28.2380,
+      name: (params.get("name") || "Hatfield").trim() || "Hatfield",
+      theme: validThemes.has(rawTheme) ? rawTheme : "dark",
+      frame: params.get("frame") === "1",
+      dashboard: (params.get("dashboard") || "").trim()
+    };
+
+    let autoRefreshTimer = null;
+
+    /* =========================================================================
+       CACHE HELPERS (safe localStorage)
+       ========================================================================= */
+    function cacheKey() {
+      return `pta-widget-v1:${CONFIG.lat.toFixed(3)},${CONFIG.lon.toFixed(3)}`;
+    }
+
+    function readCache() {
+      try {
+        const raw = localStorage.getItem(cacheKey());
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function writeCache(payload) {
+      try {
+        localStorage.setItem(cacheKey(), JSON.stringify(payload));
+      } catch (_) {}
+    }
+
+    /* =========================================================================
+       INLINE SVG WEATHER ICONS
+       ========================================================================= */
+    function weatherIconSvg(code, isDay) {
+      if (code === 0 || code === 1) {
+        if (isDay === 0) {
+          return `<svg class="w-cond-svg" viewBox="0 0 24 24" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="rgba(253,224,71,0.2)"/></svg>`;
+        }
+        return `<svg class="w-cond-svg" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="rgba(251,191,36,0.25)"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
+      }
+      if (code === 2) {
+        return `<svg class="w-cond-svg" viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="9" r="3.4" stroke="#fbbf24" fill="rgba(251,191,36,0.2)"/><path d="M8.5 18h8.5a3.5 3.5 0 0 0 .3-7A4.8 4.8 0 0 0 8 11.6a3.2 3.2 0 0 0 .5 6.4z" stroke="#94a3b8" fill="rgba(148,163,184,0.25)"/></svg>`;
+      }
+      if (code === 3 || code === 45 || code === 48) {
+        return `<svg class="w-cond-svg" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.9" stroke-linejoin="round"><path d="M6.5 18h11a4 4 0 0 0 .4-8A5.5 5.5 0 0 0 7.2 10.6 3.7 3.7 0 0 0 6.5 18z" fill="rgba(148,163,184,0.25)"/></svg>`;
+      }
+      if (code >= 95) {
+        return `<svg class="w-cond-svg" viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5h11a3.7 3.7 0 0 0 .3-7.4A5.1 5.1 0 0 0 7.4 7.7 3.5 3.5 0 0 0 6.5 14.5z" stroke="#94a3b8" fill="rgba(148,163,184,0.25)"/><path d="M13 13l-2.5 4h3L11.5 21" stroke="#fbbf24" stroke-width="2"/></svg>`;
+      }
+      return `<svg class="w-cond-svg" viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14h11a3.7 3.7 0 0 0 .3-7.4A5.1 5.1 0 0 0 7.4 7.2 3.5 3.5 0 0 0 6.5 14z" stroke="#94a3b8" fill="rgba(148,163,184,0.22)"/><path d="M9 17l-1 2.8M13 17l-1 2.8M17 17l-1 2.8" stroke="#38bdf8" stroke-width="2"/></svg>`;
+    }
+
+    /* =========================================================================
+       TIME & FORMATTING HELPERS (SAST)
+       ========================================================================= */
+    function getSastClock() {
+      try {
+        return new Intl.DateTimeFormat("en-ZA", {
+          timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false
+        }).format(new Date());
+      } catch (_) {
+        return new Date().toISOString().slice(11, 16);
+      }
+    }
+
+    function getSastHourIso() {
+      try {
+        const s = new Intl.DateTimeFormat("sv-SE", {
+          timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false
+        }).format(new Date());
+        return `${s.slice(0, 10)}T${s.slice(11, 13)}:00`;
+      } catch (_) {
+        return new Date().toISOString().slice(0, 13) + ":00";
+      }
+    }
+
+    function isRainHour(mm, prob) {
+      const mmHit = mm !== null && mm !== undefined && mm >= RAIN_MM_THRESHOLD;
+      const probHit = prob !== null && prob !== undefined && prob >= RAIN_PROB_THRESHOLD;
+      return mmHit || probHit;
+    }
+
+    /* =========================================================================
+       OPEN-METEO FETCHING (PARALLEL + ECMWF FALLBACK)
+       ========================================================================= */
+    function modelUrl(model) {
+      return `https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.lat.toFixed(4)}&longitude=${CONFIG.lon.toFixed(4)}` +
+        `&current=temperature_2m,precipitation,rain,weather_code,is_day` +
+        `&hourly=temperature_2m,precipitation,precipitation_probability,weather_code` +
+        `&models=${model}&timezone=Africa%2FJohannesburg&forecast_hours=8`;
+    }
+
+    async function fetchModel(model) {
+      const res = await fetch(modelUrl(model));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data || !data.current || data.current.temperature_2m === null || data.current.temperature_2m === undefined) {
+        throw new Error(`Missing temperature (${model})`);
+      }
+      return data;
+    }
+
+    function alignSixHours(eData, gData) {
+      const eH = eData.hourly;
+      const gH = gData.hourly;
+      const gMap = new Map();
+      for (let i = 0; i < gH.time.length; i++) gMap.set(gH.time[i], i);
+
+      const nowIso = getSastHourIso();
+      let startIdx = eH.time.findIndex(t => t >= nowIso);
+      if (startIdx < 0) startIdx = 0;
+
+      const hours = [];
+      for (let i = startIdx; i < eH.time.length && hours.length < 6; i++) {
+        const iso = eH.time[i];
+        const gi = gMap.get(iso);
+        if (gi === undefined) continue;
+
+        const eMm = eH.precipitation ? (eH.precipitation[i] ?? 0) : 0;
+        const gMm = gH.precipitation ? (gH.precipitation[gi] ?? 0) : 0;
+        const eProb = eH.precipitation_probability ? eH.precipitation_probability[i] : null;
+        const gProb = gH.precipitation_probability ? gH.precipitation_probability[gi] : null;
+        const eTemp = eH.temperature_2m[i];
+        const gTemp = gH.temperature_2m[gi];
+
+        hours.push({
+          label: hours.length === 0 ? "Now" : `${iso.slice(11, 13)}h`,
+          eMm, gMm, eProb, gProb, eTemp, gTemp,
+          eRain: isRainHour(eMm, eProb),
+          gRain: isRainHour(gMm, gProb)
+        });
+      }
+      return hours;
+    }
+
+    /* =========================================================================
+       RENDER WIDGET
+       ========================================================================= */
+    function formatRainLine(peakMm, maxProb) {
+      const mmStr = peakMm.toFixed(1) + "mm";
+      const probStr = maxProb === null ? "—" : `${Math.round(maxProb)}%`;
+      if (peakMm < 0.1 && (maxProb === null || maxProb < 15)) {
+        return `Dry · ${mmStr}`;
+      }
+      return `💧 ${mmStr} · ${probStr}`;
+    }
+
+    function renderWidget(payload, isStale = false) {
+      const { ecmwf, gfs, ecLabel, updatedAt } = payload;
+      document.getElementById("w-name").textContent = CONFIG.name;
+      document.getElementById("w-ec-label").textContent = `ECMWF · ${ecLabel}`;
+      document.getElementById("w-time").textContent = updatedAt || "--:--";
+      document.getElementById("w-stale-dot").classList.toggle("visible", isStale);
+
+      const eCur = ecmwf.current;
+      const gCur = gfs.current;
+      document.getElementById("w-cond-icon").innerHTML = weatherIconSvg(eCur.weather_code, eCur.is_day);
+
+      document.getElementById("w-ec-temp").textContent = `${eCur.temperature_2m.toFixed(1)}°`;
+      document.getElementById("w-gfs-temp").textContent = `${gCur.temperature_2m.toFixed(1)}°`;
+
+      const spread = Math.abs(eCur.temperature_2m - gCur.temperature_2m);
+      const deltaChip = document.getElementById("w-delta-chip");
+      deltaChip.textContent = `Δ ${spread.toFixed(1)}°`;
+      deltaChip.classList.toggle("warn", spread >= 2.5);
+
+      const hours = alignSixHours(ecmwf, gfs);
+      let ePeakMm = 0, gPeakMm = 0;
+      let eMaxProb = null, gMaxProb = null;
+      let anyERain = false, anyGRain = false;
+      let globalMaxMm = 3.0;
+
+      for (const h of hours) {
+        ePeakMm = Math.max(ePeakMm, h.eMm);
+        gPeakMm = Math.max(gPeakMm, h.gMm);
+        globalMaxMm = Math.max(globalMaxMm, h.eMm, h.gMm);
+        if (h.eProb !== null && h.eProb !== undefined) eMaxProb = eMaxProb === null ? h.eProb : Math.max(eMaxProb, h.eProb);
+        if (h.gProb !== null && h.gProb !== undefined) gMaxProb = gMaxProb === null ? h.gProb : Math.max(gMaxProb, h.gProb);
+        if (h.eRain) anyERain = true;
+        if (h.gRain) anyGRain = true;
+      }
+
+      document.getElementById("w-ec-rain").textContent = formatRainLine(ePeakMm, eMaxProb);
+      document.getElementById("w-gfs-rain").textContent = formatRainLine(gPeakMm, gMaxProb);
+
+      // Consensus Badge
+      const badge = document.getElementById("w-status-badge");
+      badge.classList.remove("status-dry", "status-rain", "status-split");
+      if (anyERain && anyGRain) {
+        badge.classList.add("status-rain");
+        badge.textContent = "AGREE · RAIN";
+      } else if (anyERain || anyGRain || spread >= 3.0) {
+        badge.classList.add("status-split");
+        badge.textContent = "SPLIT · RISK";
+      } else {
+        badge.classList.add("status-dry");
+        badge.textContent = "AGREE · DRY";
+      }
+
+      // 6-hour strip
+      const strip = document.getElementById("w-strip");
+      const legendHtml = `
+        <div class="strip-legend" aria-hidden="true">
+          <span class="leg-item"><span class="leg-dot ec"></span>EC</span>
+          <span class="leg-item"><span class="leg-dot gfs"></span>GFS</span>
+        </div>
+      `;
+
+      const colsHtml = hours.map(h => {
+        const ePct = Math.min(100, Math.round((h.eMm / globalMaxMm) * 100));
+        const gPct = Math.min(100, Math.round((h.gMm / globalMaxMm) * 100));
+        const isSplit = h.eRain !== h.gRain;
+        const avgT = (h.eTemp !== null && h.gTemp !== null) ? Math.round((h.eTemp + h.gTemp) / 2) : Math.round(h.eTemp ?? h.gTemp ?? 0);
+        return `
+          <div class="hr-col" title="${h.label}: EC ${h.eMm.toFixed(1)}mm / GFS ${h.gMm.toFixed(1)}mm">
+            <span class="hr-split-dot ${isSplit ? "on" : ""}"></span>
+            <div class="bars-pair">
+              <div class="bar-track"><div class="bar-fill ec" style="height:${ePct}%"></div></div>
+              <div class="bar-track"><div class="bar-fill gfs" style="height:${gPct}%"></div></div>
+            </div>
+            <span class="hr-temp">${avgT}°</span>
+            <span class="hr-label">${h.label}</span>
+          </div>
+        `;
+      }).join("");
+
+      strip.innerHTML = legendHtml + colsHtml;
+    }
+
+    async function fetchAndRender() {
+      const icon = document.getElementById("w-refresh-svg");
+      icon.classList.add("spinning");
+
+      try {
+        let ecLabel = "IFS 9km";
+        const ecmwfPromise = (async () => {
+          try {
+            return await fetchModel("ecmwf_ifs");
+          } catch (_) {
+            ecLabel = "IFS 0.25°";
+            return await fetchModel("ecmwf_ifs025");
+          }
+        })();
+
+        const [ecmwf, gfs] = await Promise.all([ecmwfPromise, fetchModel("gfs_seamless")]);
+        const payload = {
+          ecmwf,
+          gfs,
+          ecLabel,
+          updatedAt: getSastClock()
+        };
+        writeCache(payload);
+        renderWidget(payload, false);
+      } catch (err) {
+        console.warn("Widget refresh failed:", err);
+        const cached = readCache();
+        if (cached) renderWidget(cached, true);
+      } finally {
+        icon.classList.remove("spinning");
+      }
+    }
+
+    /* =========================================================================
+       PREVIEW SETUP PANEL & URL BUILDER
+       ========================================================================= */
+    function buildFrameUrl() {
+      const base = window.location.origin + window.location.pathname;
+      const q = new URLSearchParams();
+      q.set("lat", CONFIG.lat.toFixed(4));
+      q.set("lon", CONFIG.lon.toFixed(4));
+      q.set("name", CONFIG.name);
+      q.set("theme", CONFIG.theme);
+      if (CONFIG.dashboard) q.set("dashboard", CONFIG.dashboard);
+      q.set("frame", "1");
+      return `${base}?${q.toString()}`;
+    }
+
+    function syncSetupUI() {
+      document.documentElement.setAttribute("data-theme", CONFIG.theme);
+      document.getElementById("cfg-name").value = CONFIG.name;
+      document.getElementById("cfg-lat").value = CONFIG.lat.toFixed(4);
+      document.getElementById("cfg-lon").value = CONFIG.lon.toFixed(4);
+      document.getElementById("cfg-dashboard").value = CONFIG.dashboard;
+      document.getElementById("w-name").textContent = CONFIG.name;
+
+      document.querySelectorAll(".t-pill").forEach(b => {
+        b.classList.toggle("active", b.dataset.theme === CONFIG.theme);
+      });
+
+      const url = buildFrameUrl();
+      document.getElementById("generated-url").textContent = url;
+      document.getElementById("frame-preview-link").href = url;
+    }
+
+    function initSetupPanel() {
+      const sel = document.getElementById("preset-select");
+      sel.innerHTML = PRESETS.map((p, i) =>
+        `<option value="${i}">${p.name} (${p.lat.toFixed(4)}, ${p.lon.toFixed(4)})</option>`
+      ).join("") + `<option value="custom">Custom Coordinates…</option>`;
+
+      const matchIdx = PRESETS.findIndex(p =>
+        Math.abs(p.lat - CONFIG.lat) < 0.002 && Math.abs(p.lon - CONFIG.lon) < 0.002
+      );
+      sel.value = matchIdx >= 0 ? String(matchIdx) : "custom";
+
+      sel.addEventListener("change", () => {
+        if (sel.value === "custom") return;
+        const p = PRESETS[Number(sel.value)];
+        CONFIG.name = p.name;
+        CONFIG.lat = p.lat;
+        CONFIG.lon = p.lon;
+        syncSetupUI();
+        const cached = readCache();
+        if (cached) renderWidget(cached, false);
+        fetchAndRender();
+      });
+
+      document.querySelectorAll(".t-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          CONFIG.theme = btn.dataset.theme;
+          syncSetupUI();
+        });
+      });
+
+      document.getElementById("apply-btn").addEventListener("click", () => {
+        const lat = parseFloat(document.getElementById("cfg-lat").value);
+        const lon = parseFloat(document.getElementById("cfg-lon").value);
+        const name = document.getElementById("cfg-name").value.trim() || "Pretoria";
+        const dash = document.getElementById("cfg-dashboard").value.trim();
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        CONFIG.lat = lat;
+        CONFIG.lon = lon;
+        CONFIG.name = name;
+        CONFIG.dashboard = dash;
+        syncSetupUI();
+        const cached = readCache();
+        if (cached) renderWidget(cached, false);
+        fetchAndRender();
+      });
+
+      document.getElementById("copy-url-btn").addEventListener("click", async () => {
+        const text = buildFrameUrl();
+        const fb = document.getElementById("copy-feedback");
+        let ok = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            ok = true;
+          }
+        } catch (_) {}
+        if (!ok) {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            ok = document.execCommand("copy");
+            document.body.removeChild(ta);
+          } catch (_) {}
+        }
+        fb.textContent = ok ? "Copied!" : "Select & copy above";
+        setTimeout(() => { fb.textContent = ""; }, 2200);
+      });
+
+      document.querySelectorAll(".size-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".size-pill").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          const card = document.getElementById("widget-card");
+          card.style.width = `${btn.dataset.w}px`;
+          card.style.height = `${btn.dataset.h}px`;
+        });
+      });
+
+      syncSetupUI();
+    }
+
+    /* =========================================================================
+       EVENTS & BOOTSTRAP
+       ========================================================================= */
+    document.getElementById("w-refresh-btn").addEventListener("click", e => {
+      e.stopPropagation();
+      fetchAndRender();
+    });
+
+    document.getElementById("widget-card").addEventListener("click", () => {
+      if (CONFIG.dashboard) {
+        window.open(CONFIG.dashboard, "_blank", "noopener");
+      } else {
+        fetchAndRender();
+      }
+    });
+
+    window.addEventListener("beforeunload", () => {
+      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      document.documentElement.setAttribute("data-theme", CONFIG.theme);
+      if (CONFIG.frame) {
+        document.body.classList.add("frame-mode");
+      } else {
+        initSetupPanel();
+      }
+
+      const cached = readCache();
+      if (cached) renderWidget(cached, false);
+      fetchAndRender();
+
+      autoRefreshTimer = setInterval(fetchAndRender, REFRESH_MS);
+    });
+  </script>
+</body>
+</html>
